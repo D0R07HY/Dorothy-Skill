@@ -29,8 +29,20 @@ apt install python3-dev
 brew install python@3
 ```
 
+## Local Toolkit (ctf-tools)
+
+If a self-contained toolkit exists at `ctf-tools/` next to the skill directories (bundled Python 3.13 for Windows plus pwntools, pycryptodome, z3-solver, sympy, gmpy2, py_ecc, angr, frida, qiling, requests, flask-unsign, sqlmap, ropper, ROPgadget, volatility3, yara-python, pefile, capstone, oletools, unicorn, scapy, Pillow, numpy, matplotlib, shodan, uncompyle6, lief, dnspython, dnslib, dissect.cobaltstrike, RsaCtfTool and ffuf), prefer it over `pip install`:
+
+```bash
+source ctf-tools/activate.sh     # Git Bash
+ctf-tools\activate.bat           # Windows cmd
+```
+
+Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundled copies. When the skills are installed outside the repo (e.g. `~/.zcode/skills/`), activate from the Dorothy-Skill checkout that contains `ctf-tools/`. Run untrusted scripts with the bundled interpreter in isolated mode (`ctf-tools/python/python.exe -I script.py`).
+
 ## Additional Resources
 
+- [artifact-prompt-injection.md](artifact-prompt-injection.md) - Indirect prompt injection hidden in artifacts (operator-note records, decoy flags paired with instructions) and agent handling policy
 - [model-attacks.md](model-attacks.md) - Model weight perturbation negation, model inversion via gradient descent, neural network encoder collision, LoRA adapter weight merging, model extraction via query API, membership inference attack
 - [adversarial-ml.md](adversarial-ml.md) - Adversarial example generation (FGSM, PGD, C&W), adversarial patch generation, evasion attacks on ML classifiers, data poisoning, backdoor detection in neural networks
 - [llm-attacks.md](llm-attacks.md) - Prompt injection (direct/indirect), LLM jailbreaking, token smuggling, context window manipulation, tool use exploitation

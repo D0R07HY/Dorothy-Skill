@@ -29,8 +29,20 @@ apt install whois dnsutils nmap libimage-exiftool-perl imagemagick curl
 brew install whois bind nmap exiftool imagemagick curl
 ```
 
+## Local Toolkit (ctf-tools)
+
+If a self-contained toolkit exists at `ctf-tools/` next to the skill directories (bundled Python 3.13 for Windows plus pwntools, pycryptodome, z3-solver, sympy, gmpy2, py_ecc, angr, frida, qiling, requests, flask-unsign, sqlmap, ropper, ROPgadget, volatility3, yara-python, pefile, capstone, oletools, unicorn, scapy, Pillow, numpy, matplotlib, shodan, uncompyle6, lief, dnspython, dnslib, dissect.cobaltstrike, RsaCtfTool and ffuf), prefer it over `pip install`:
+
+```bash
+source ctf-tools/activate.sh     # Git Bash
+ctf-tools\activate.bat           # Windows cmd
+```
+
+Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundled copies. When the skills are installed outside the repo (e.g. `~/.zcode/skills/`), activate from the Dorothy-Skill checkout that contains `ctf-tools/`. Run untrusted scripts with the bundled interpreter in isolated mode (`ctf-tools/python/python.exe -I script.py`).
+
 ## Additional Resources
 
+- [archaic-clue-decoding.md](archaic-clue-decoding.md) - Archaic/Thai clue vocabulary, species -> mountain identification, Wikidata elevation/prominence/coordinates lookups, rejected-answer recovery
 - [social-media.md](social-media.md) - Twitter/X (user IDs, Snowflake timestamps, Nitter, memory.lol, Wayback CDX), Tumblr (blog checks, post JSON, avatars), BlueSky search + API, Unicode homoglyph steganography, Discord API, username OSINT (namechk, whatsmyname, Osint Industries), username metadata mining (postal codes), platform false positives, multi-platform chains, Strava fitness route OSINT
 - [geolocation-and-media.md](geolocation-and-media.md) - Image analysis, reverse image search (including Baidu for China), Google Lens cropped region search, reflected/mirrored text reading, geolocation techniques (railroad signs, infrastructure maps, MGRS), Google Plus Codes, EXIF/metadata, hardware identification, newspaper archives, IP geolocation, Google Street View panorama matching, What3Words micro-landmark matching, Google Maps crowd-sourced photo verification, Overpass Turbo spatial queries, music-themed landmark geolocation with key encoding
 - [web-and-dns.md](web-and-dns.md) - Google dorking (including TBS image filters), Google Docs/Sheets enumeration, DNS recon (TXT, zone transfers), Wayback Machine, FEC research, Tor relay lookups, GitHub repository analysis, Telegram bot investigation, WHOIS investigation (reverse WHOIS, historical WHOIS, IP/ASN lookup), fake service banner detection via nmap fingerprinting

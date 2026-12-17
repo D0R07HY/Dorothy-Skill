@@ -1,0 +1,125 @@
+# CTF Forensics - Packet-Header Covert Channels and Decoy Flags
+
+When a PCAP contains dozens of plausible flags littered across every protocol, the real channel is usually **not in any payload** — it is in packet headers. This page is the checklist for that situation. See also [network.md](network.md) and [network-advanced.md](network-advanced.md).
+
+## Table of Contents
+- [Decoy Flag Hygiene](#decoy-flag-hygiene)
+- [IP ID High-Byte Covert Channel](#ip-id-high-byte-covert-channel)
+- [Index-Byte Ordered Payload Reassembly](#index-byte-ordered-payload-reassembly)
+- [Key Derived from ICMP Sequence Mapping](#key-derived-from-icmp-sequence-mapping)
+- [Carrier Enumeration Checklist](#carrier-enumeration-checklist)
+
+---
+
+## Decoy Flag Hygiene
+
+Modern forensics challenges plant decoys in many places. Before trusting any `FLAG{...}`-shaped string:
+
+```bash
+# List every flag-looking string and where it came from
+strings -a traffic.pcap | grep -aoE '[A-Z]+CTF\{[^}]+\}' | sort -u
+tshark -r traffic.pcap -T fields -e frame.number -e _ws.col.Protocol -e _ws.col.Info | head
+```
+
+Decoys seen in one challenge: DNS TXT, MQTT retained payload, Modbus device id, Modbus setpoint, HTTP header, HTML comment, SMTP attachment, telnet banner, FTP banner/content, SNMP string, syslog message, RDP cookie, SMB negotiate, DHCP vendor class, ICMP payload, and plain TCP streams.
+
+**The decoy text often contains the hint to the real channel**, e.g.:
+
+```text
+CYBERHEROCTF{dns_channel_is_a_decoy_check_packet_headers}
+                                     ^^^^^^^^^^^^^^^^^^^^^
+```
+
+Read the decoy wording: "check packet headers" means the answer is in a header field, not in any payload.
+
+**Rule:** derive the flag from a validated channel (structural evidence, not a grep hit). If you cannot explain *why* a string is the flag, it is probably a decoy.
+
+---
+
+## IP ID High-Byte Covert Channel
+
+**Pattern:** IP ID is normally a counter. In a covert channel, its high byte carries a byte of secret data:
+
+```python
+from scapy.all import rdpcap, IP
+
+pkts = rdpcap("traffic.pcap")
+data = bytes((p[IP].id >> 8) & 0xFF for p in pkts if p.haslayer(IP))
+```
+
+Detection:
+
+- IP IDs look random or stay in a narrow non-sequential range while the low byte is constant.
+- Only one protocol family (e.g. ICMP) shows the correlation; TCP/UDP IDs look normal.
+- Sequence numbers form a small contiguous range (0..7) that maps 1:1 to ID high bytes.
+
+---
+
+## Index-Byte Ordered Payload Reassembly
+
+**Pattern:** covert records can arrive out of order. Each payload starts with a small index byte, followed by data:
+
+```python
+from scapy.all import rdpcap, UDP
+
+rec = {}
+for p in rdpcap("traffic.pcap"):
+    if p.haslayer(UDP) and p[UDP].dport == 7:        # e.g. echo port
+        raw = bytes(p[UDP].payload)
+        if raw:
+            rec[raw[0]] = raw[1:]                    # index -> chunk
+
+ct = b"".join(rec[i] for i in sorted(rec))            # reassemble in index order
+```
+
+Without sorting by the index byte, the ciphertext decrypts to garbage. Look for: same source/destination, fixed size records, a first byte that is always in `1..N`.
+
+---
+
+## Key Derived from ICMP Sequence Mapping
+
+**Pattern:** the key is not given as a string; it is a **property of another packet field**. In one challenge, `ICMP.seq` mapped to the high byte of the IP ID:
+
+```python
+from scapy.all import rdpcap, ICMP, IP
+
+mapping = {}
+for p in rdpcap("traffic.pcap"):
+    if p.haslayer(ICMP) and p.haslayer(IP):
+        mapping.setdefault(p[ICMP].seq, (p[IP].id >> 8) & 0xFF)
+
+key = bytes(mapping[i] for i in sorted(mapping))
+print(key)          # b'0TS3cur3'  -> readable leetspeak key
+```
+
+Then XOR the reassembled ciphertext with the repeating key:
+
+```python
+pt = bytes(c ^ key[i % len(key)] for i, c in enumerate(ct))
+print(pt.decode())  # CYBERHEROCTF{...}
+```
+
+If the bytes do not form ASCII, try XOR with `key` reversed, or `bytes(mapping.values())` in first-seen order.
+
+---
+
+## Carrier Enumeration Checklist
+
+When a header-channel challenge is suspected, test every candidate carrier in order:
+
+| Candidate | How |
+| --- | --- |
+| `IP.id` high byte | `(p[IP].id >> 8) & 0xFF` |
+| `IP.id` low byte | `p[IP].id & 0xFF` |
+| `IP.ttl` | unusual fixed values |
+| `IP.len` | payload length encodes data |
+| `TCP.seq` / `TCP.ack` | low bytes against a baseline |
+| `TCP.window` | drift/variation |
+| `TCP.sport` / `UDP.sport` | ephemeral ports as bytes |
+| `ICMP.seq` / `ICMP.id` | mapping or sequence bytes |
+| `payload[0]` | index byte vs data byte |
+| timestamp deltas | inter-packet timing (see [network-advanced.md](network-advanced.md)) |
+
+Brute-force helpers that paid off: try base transforms (XOR with 1-byte key scan, add/sub, bit reverse, nibble swap, ASCII offset ±95/±128) and score the result with printable-ratio or a regex `[A-Z]+CTF\{`.
+
+**Do not stop at `strings`.** Decoys are *designed* to be found by `strings`; the real flag was the one you had to reconstruct.

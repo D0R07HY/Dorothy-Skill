@@ -38,8 +38,20 @@ gem install one_gadget seccomp-tools
 - pwndbg — Linux: [GitHub](https://github.com/pwndbg/pwndbg), macOS: `brew install pwndbg/tap/pwndbg-gdb`
 - checksec — included with pwntools
 
+## Local Toolkit (ctf-tools)
+
+If a self-contained toolkit exists at `ctf-tools/` next to the skill directories (bundled Python 3.13 for Windows plus pwntools, pycryptodome, z3-solver, sympy, gmpy2, py_ecc, angr, frida, qiling, requests, flask-unsign, sqlmap, ropper, ROPgadget, volatility3, yara-python, pefile, capstone, oletools, unicorn, scapy, Pillow, numpy, matplotlib, shodan, uncompyle6, lief, dnspython, dnslib, dissect.cobaltstrike, RsaCtfTool and ffuf), prefer it over `pip install`:
+
+```bash
+source ctf-tools/activate.sh     # Git Bash
+ctf-tools\activate.bat           # Windows cmd
+```
+
+Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundled copies. When the skills are installed outside the repo (e.g. `~/.zcode/skills/`), activate from the Dorothy-Skill checkout that contains `ctf-tools/`. Run untrusted scripts with the bundled interpreter in isolated mode (`ctf-tools/python/python.exe -I script.py`).
+
 ## Additional Resources
 
+- [budgeted-single-byte-writes.md](budgeted-single-byte-writes.md) - Budgeted single-byte write loops: tcache LIFO chunk reuse, tcache poisoning with safe-linking, /proc/pid/maps leak from the harness, GOT free->system, randomized success oracle
 - [overflow-basics.md](overflow-basics.md) - Stack/global buffer overflow, ret2win, canary bypass, canary byte-by-byte brute force on forking servers, struct pointer overwrite, signed integer bypass, hidden gadgets, stride-based OOB read leak, parser stack overflow via unchecked memcpy length with callee-saved register restoration
 - [rop-and-shellcode.md](rop-and-shellcode.md) - Core ROP chains (ret2libc, syscall ROP, rdx control, shell interaction), ret2csu, bad character XOR bypass, exotic x86 gadgets (BEXTR/XLAT/STOSB/PEXT), stack pivot via xchg rax,esp, sprintf() gadget chaining for bad character bypass, canary XOR epilogue as RDX zeroing gadget, stub_execveat syscall as execve alternative via read() return value
 - [rop-advanced.md](rop-advanced.md) - Advanced ROP techniques: double stack pivot to BSS via leave;ret, SROP (Sigreturn-Oriented Programming) with UTF-8 constraints, seccomp bypass, RETF architecture switch (x64→x32) for seccomp bypass, shellcode with input reversal, .fini_array hijack, ret2vdso, pwntools template, x32 ABI syscall aliasing for seccomp bypass, time-based blind shellcode exfiltration

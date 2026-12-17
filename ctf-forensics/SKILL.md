@@ -36,8 +36,21 @@ brew install binwalk exiftool wireshark sleuthkit ffmpeg \
 gem install zsteg
 ```
 
+## Local Toolkit (ctf-tools)
+
+If a self-contained toolkit exists at `ctf-tools/` next to the skill directories (bundled Python 3.13 for Windows plus pwntools, pycryptodome, z3-solver, sympy, gmpy2, py_ecc, angr, frida, qiling, requests, flask-unsign, sqlmap, ropper, ROPgadget, volatility3, yara-python, pefile, capstone, oletools, unicorn, scapy, Pillow, numpy, matplotlib, shodan, uncompyle6, lief, dnspython, dnslib, dissect.cobaltstrike, RsaCtfTool and ffuf), prefer it over `pip install`:
+
+```bash
+source ctf-tools/activate.sh     # Git Bash
+ctf-tools\activate.bat           # Windows cmd
+```
+
+Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundled copies. When the skills are installed outside the repo (e.g. `~/.zcode/skills/`), activate from the Dorothy-Skill checkout that contains `ctf-tools/`. Run untrusted scripts with the bundled interpreter in isolated mode (`ctf-tools/python/python.exe -I script.py`).
+
 ## Additional Resources
 
+- [offline-vm-and-qr-recovery.md](offline-vm-and-qr-recovery.md) - Offline VM/disk chain (7z -> vmx -> qemu-nbd -> LVM), AVML memory triage, ext4 jbd2 journal recovery, SUID inventory from a mounted image, ASCII-art QR reconstruction with zxing-cpp
+- [header-covert-channels.md](header-covert-channels.md) - Packet-header covert channels (IP ID high byte, index-byte payload reassembly, key derived from ICMP seq mapping) and decoy-flag hygiene
 - [3d-printing.md](3d-printing.md) - 3D printing forensics (PrusaSlicer binary G-code, QOIF, heatshrink)
 - [windows.md](windows.md) - Windows forensics (registry, SAM, event logs, recycle bin, NTFS alternate data streams, USN journal, PowerShell history, Defender MPLog, WMI persistence, Amcache)
 - [network.md](network.md) - Network forensics basics (tcpdump, TLS/SSL keylog decryption, TLS master key extraction from coredump, Wireshark, PCAP, port scanning, SMB3 decryption, 5G/NR protocols, WordPress recon, credentials, USB HID steno, BCD encoding, HTTP file upload exfiltration, split archive reassembly via timestamp ordering)
