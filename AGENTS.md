@@ -4,6 +4,10 @@ This repo is a CTF challenge-solving skill kit. These rules apply to **every** a
 session that uses this repo. Read this file first — the workflow below is the
 agreed contract with the user; no further explanation is needed before starting.
 
+> **Single source of truth:** this file is canonical. Copy it as-is to the
+> workspace root (e.g. `CTF-SKILL/AGENTS.md`) — do not fork it. Mode changes go
+> through the *Competition Mode* toggle below, not by editing the copy.
+
 ## The 4 Rules (mandatory)
 
 ### 1. Solve with parallel sub-agents
@@ -20,6 +24,9 @@ other challenges — not even "just a quick look". No other challenge is worked 
 until this one is finished, or the user explicitly moves to the next one.
 
 ### 3. Never write a write-up before the user confirms the flag
+
+> Competition Mode is **OFF** by default. When it is ON, the block in
+> [Competition Mode (toggle)](#competition-mode-toggle) replaces this rule.
 
 - After you believe the challenge is solved, **stop** — do NOT write a write-up
   yet. Ask the user to confirm that the flag is actually correct.
@@ -47,8 +54,54 @@ challenge to defeat, not as a reason to stop.
   ctf-malware, ctf-misc, ctf-ai-ml).
 - **Per-challenge folders**: keep all artifacts for a challenge in
   `challenges/<challenge-name>/` (exploits, payloads, notes, and finally
-  `writeup.md` once the flag is confirmed).
+  `writeup.md` once the flag is confirmed — in Competition Mode never create
+  `writeup.md`; see the toggle below).
 - **Flag format**: flags usually look like `FLAG{...}` or `CTF{...}` — confirm
   the exact format from the challenge description.
 - **Report**: tell the user the result (flag found / progress / blocker)
   clearly and wait for their confirmation before writing any write-up.
+
+---
+
+## Competition Mode (toggle)
+
+**Default: OFF** (normal mode — Rule 3 applies as written above).
+
+Turn it **ON** when the user says any of: "โหมดแข่งขัน", "competition mode on",
+"rule: AI must not write writeups", or quotes an event rule that forbids
+AI-authored write-ups. Turn it **OFF** when the user says the competition is over
+("การแข่งสิ้นสุดลงแล้ว", "competition ended", "competition mode off").
+
+### While Competition Mode is ON — Rule 3 becomes:
+
+> **3. Competition rule: AI must NOT write the write-up**
+>
+> The competition forbids using AI to author the write-up. Therefore the agent
+> must **never create a write-up file** (`writeup.md` or equivalent) for any
+> challenge. The `ctf-writeup` skill is out of bounds while the mode is on.
+>
+> Instead:
+>
+> - After you believe the challenge is solved, **stop**. Ask the user to confirm
+>   that the flag is actually correct.
+> - If the user confirms the flag is **correct** → do NOT write a write-up.
+>   Instead, explain **how a human would solve that challenge by hand**: list
+>   **every viable method/approach**, in detail, step by step, in plain
+>   easy-to-understand language — enough that the user could reproduce the same
+>   flag from scratch by themselves. Include the reasoning, the exact tools and
+>   commands a human would run, the inputs/payloads, how to interpret the output,
+>   and where the flag appears. This explanation is for the user to author their
+>   own write-up.
+> - If the user says the flag is **not correct**, or the user sends the **next
+>   challenge** → create a folder for the current challenge, save all progress
+>   and partial findings inside it, then move on to the next challenge.
+>   Never delete that folder.
+
+Rules 1, 2 and 4 and the supporting conventions above stay unchanged.
+
+### Quick reference
+
+| Mode | After user confirms the flag | `ctf-writeup` skill | `writeup.md` file |
+| --- | --- | --- | --- |
+| Normal (default) | write the write-up | allowed | allowed (per challenge) |
+| Competition ON | explain the human method in chat | out of bounds | forbidden |

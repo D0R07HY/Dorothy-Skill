@@ -135,6 +135,12 @@ PIP_PACKAGES=(
   "dnspython==2.8.0:dns"
   "dnslib==0.9.26:dnslib"
   "dissect.cobaltstrike==1.2.1:dissect.cobaltstrike"
+  "opencv-python-headless==5.1.0.95:cv2"
+  "zxing-cpp==3.2.2:zxingcpp"
+  "dpkt==1.9.8:dpkt"
+  "grpcio==1.86.1:grpc"
+  "grpcio-tools==1.86.1:grpc_tools"
+  "selenium==4.55.0:selenium"
 )
 
 # ---------------------------------------------------------------------------

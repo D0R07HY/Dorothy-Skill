@@ -80,6 +80,8 @@ new_hash, forged = hashpumpy.hashpump(
 # send forged as the new path with the new_hash token
 ```
 
+**On Windows without MSVC:** `hashpumpy` ships sdist only and fails to build. Do the extension manually: use the known digest as the SHA-256 internal state and run the compression function on your appended data (a ~40-line pure-Python helper); the forged length is `(secret_len + len(msg) + pad_to_block + len(append))`.
+
 Notes:
 - the forged message includes the SHA-256 glue padding between the original path and your extension — send the **raw bytes** of `forged`, not just the printable part
 - if the server normalises the path, length extension fails; try another extension point or switch to a hash-length suffix trick

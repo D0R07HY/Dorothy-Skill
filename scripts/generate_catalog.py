@@ -9,7 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "_site"
 
 # Fallback if git remote is unavailable (e.g., in CI without full clone)
-_DEFAULT_REPO_URL = "https://github.com/D0R07HY/ctf-skills"
+_DEFAULT_REPO_URL = "https://github.com/D0R07HY/Dorothy-Skill"
 
 
 def _detect_repo_url() -> str:
