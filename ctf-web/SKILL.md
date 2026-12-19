@@ -36,6 +36,8 @@ go install github.com/ffuf/ffuf/v2@latest
 
 **Manual install:**
 - ysoserial — [GitHub](https://github.com/frohoff/ysoserial), requires Java (Java deserialization payloads)
+- PayloadsAllTheThings (PAT, optional offline index): `pat-reference.md` maps each local technique file to the matching PAT directory and carries offline exemplar payloads; bulk wordlists require cloning [swisskyrepo/PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings)
+- MCP servers (optional): Playwright MCP (browser automation) and Burp Suite MCP (wire-level HTTP/1.1+HTTP/2, Collaborator) — see [tools-mcp.md](tools-mcp.md) for setup and usage
 
 ## Local Toolkit (ctf-tools)
 
@@ -71,6 +73,9 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 - [web3.md](web3.md) - Solidity and Web3 challenge notes
 - [cves.md](cves.md) - CVE-driven techniques you can match against challenge banners, headers, dependency leaks, or version strings
 - [mssql-linked-pivot.md](mssql-linked-pivot.md) - Web leak -> MSSQL creds -> Impacket mssqlclient -> linked-server enumeration (`sys.servers`, `sp_helplinkedsrvlogin`, `fn_my_permissions`) -> `OPENQUERY` pivot and remote `EXEC`
+- [tools-mcp.md](tools-mcp.md) - MCP server integration for web: Playwright MCP (admin-bot DOM XSS reproduction, live DOM/console/network inspection) and Burp Suite official MCP (wire-level raw HTTP/1.1+HTTP/2, smuggling, Collaborator, proxy-history mining), when to use each vs curl and ffuf
+- [python-requests.md](python-requests.md) - Python requests toolkit: session scaffold, Burp-Intruder-like fuzzer (sync + ThreadPoolExecutor + httpx async), payload deploy from pat-reference.md wordlists, header/param spray, cookie/JWT, proxy, grep/throttle helpers
+- [pat-reference.md](pat-reference.md) - PayloadsAllTheThings index: maps local technique files to PAT directories with offline exemplar payloads for XSS/SQLi/SSRF/SSTI/LFI/Command Injection/Upload/XXE and more; bulk wordlists require a PAT clone
 - [field-notes.md](field-notes.md) - Long-form exploit notes: quick references for SQLi, XSS, LFI, JWT, SSTI, SSRF, command injection, XXE, deserialization, race conditions, auth bypass, and multi-stage chains
 
 ## When to Pivot
@@ -138,6 +143,8 @@ curl -v -X POST https://target.com/api -H "Content-Type: application/json" -d '{
 - Session forgery, hidden admin routes, JWT, OAuth, SAML, or weak trust boundaries: start with [auth-and-access.md](auth-and-access.md), [auth-jwt.md](auth-jwt.md), and [auth-infra.md](auth-infra.md).
 - Node.js apps, prototype pollution, VM sandboxes, or SSRF into internal services: add [node-and-prototype.md](node-and-prototype.md).
 - Smart contract frontends or blockchain-integrated apps: add [web3.md](web3.md).
+- Need to script requests, fuzz parameters, or spray payloads in Python: use [python-requests.md](python-requests.md) and [pat-reference.md](pat-reference.md).
+- Need browser automation (admin bot, SPA) or wire-level HTTP control: use [tools-mcp.md](tools-mcp.md).
 
 ## Common Chain Shapes
 

@@ -37,6 +37,7 @@ gem install one_gadget seccomp-tools
 **Manual install:**
 - pwndbg — Linux: [GitHub](https://github.com/pwndbg/pwndbg), macOS: `brew install pwndbg/tap/pwndbg-gdb`
 - checksec — included with pwntools
+- MCP servers (optional): WinDbg MCP (Windows crash dumps + live/kernel debugging), IDA Pro MCP / Ghidra MCP (exploit development) — see [tools-mcp.md](tools-mcp.md) for setup and usage
 
 ## Local Toolkit (ctf-tools)
 
@@ -70,6 +71,21 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 - [kernel-techniques.md](kernel-techniques.md) - Kernel exploitation techniques: tty_struct kROP (fake vtable + stack pivot), AAW via ioctl register control, userfaultfd race stabilization, SLUB allocator internals (freelist hardening/obfuscation), leak via kernel panic, MADV_DONTNEED race window extension (DiceCTF 2026), cross-cache CPU-split attack (DiceCTF 2026), PTE overlap file write (DiceCTF 2026), addr_limit bypass via failed file open for kernel memory read/write
 - [kernel-bypass.md](kernel-bypass.md) - Kernel protection bypass: KASLR/FGKASLR bypass (__ksymtab), KPTI bypass (swapgs trampoline, signal handler, modprobe_path/core_pattern via ROP), SMEP/SMAP bypass, GDB kernel module debugging, initramfs/virtio-9p workflow, exploit templates, exploit delivery
 - [field-notes.md](field-notes.md) - Detailed pwn notes: heap exploitation quick reference, additional exploit notes, useful commands
+- [attack-playbook.md](attack-playbook.md) - Linux userland attack playbook: recon of input/privilege boundaries, leak selection by mitigation, and control-flow/write-target ranking workflow
+- [static-signals.md](static-signals.md) - Exploit-relevant static signals (libc version, seccomp policy, RELRO/PIE/canary/NX evidence, symbols/strings) for exploitability assessment
+- [tools-mcp.md](tools-mcp.md) - MCP server integration for pwn: WinDbg MCP session model, crash-dump triage, in-dump flag memory scanning, live breakpoint/hardware-watchpoint/memory-patch exploitation, `!dh -f` Windows mitigation check, kernel-mode token stealing with kd; IDA/Ghidra MCP for exploit development
+
+## Helper Scripts (scripts/)
+
+Reusable pwntools-based exploit templates live in `scripts/`:
+
+- `fmtstr_payload_suite.py` - format-string payload builders and leak helpers
+- `ret2libc_two_stage.py` - two-stage ret2libc leak + shell template
+- `seccomp_orw_generator.py` - seccomp open/read/write (ORW) payload generator
+- `shellcraft_asm.py` - shellcraft assembly helper with bad-character checks
+- `srop_execve.py` - SROP execve payload template
+
+Run them with the bundled interpreter, e.g. `ctf-tools/python/python.exe scripts/ret2libc_two_stage.py --help`.
 
 ---
 
