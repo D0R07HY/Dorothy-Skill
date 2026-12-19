@@ -371,9 +371,12 @@ cutter binary           # Open in GUI with decompiler
 LLVM-based decompiler supporting many architectures. Free and open-source.
 
 ```bash
-# Install
-pip install retdec-decompiler
-# Or use web: https://retdec.com/decompilation/
+# Install: a compiled program, not a PyPI package (never install a PyPI
+# package named after it). Unpack a release archive from
+# https://github.com/avast/retdec/releases (Linux/macOS .tar.xz, Windows .7z)
+# or build from source. The old web decompiler is gone.
+mkdir retdec && tar -xJf RetDec-v5.0-Linux-Release.tar.xz -C retdec
+export PATH="$PWD/retdec/bin:$PATH"
 
 # CLI
 retdec-decompiler binary

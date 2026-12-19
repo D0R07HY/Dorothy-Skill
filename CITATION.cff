@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Dorothy-CTF-Skill in your work, please cite it using these metadata."
+title: Dorothy-CTF-Skill
+type: software
+authors:
+  - given-names: Lukasz
+    family-names: Jagiello
+    website: "https://lukasz.jagiello.org"
+  - name: "Dorothy-Skill contributors"
+    alias: D0R07HY
+repository-code: "https://github.com/D0R07HY/Dorothy-Skill"
+license: MIT
+abstract: >-
+  Agent skills for solving CTF challenges: web exploitation, binary pwn,
+  crypto, reverse engineering, forensics, OSINT, and more, with a bundled
+  local toolkit and mandatory solve/verify workflow.

@@ -94,8 +94,8 @@ Notes:
 
 ```python
 def archive_keystream_encrypt(plaintext):
-    cipher = Cipher(algorithms.AES(ARCHIVE_KEY), modes.CTR(ARCHIVE_NONCE))
-    return cipher.encryptor().update(plaintext) + ...finalize()
+    enc = Cipher(algorithms.AES(ARCHIVE_KEY), modes.CTR(ARCHIVE_NONCE)).encryptor()
+    return enc.update(plaintext) + enc.finalize()
 ```
 
 `C = P xor keystream`, so a known plaintext of the same length recovers the keystream:

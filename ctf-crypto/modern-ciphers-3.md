@@ -125,7 +125,7 @@ for _ in range(2**24):
 
 # Backward: compute AES_dec(target XOR random_c), check last 6 bytes
 target_state = b'\x77\x40\x56\x0a\x1d\x64'  # target hash
-for _ in range(2**40):
+for _ in range(2**24):   # same order as the forward table; 2^40 is 65536x the claim
     c_block = os.urandom(10) + target_state
     dec = aes.decrypt(c_block)
     if dec[-6:] in forward:
@@ -140,12 +140,14 @@ for _ in range(2**40):
 
 ## CBC IV Forgery + Block Truncation for Authentication Bypass (0CTF 2017)
 
-**Pattern:** Service encrypts `MD5(padded_name) || padded_name` with AES-CBC. The MD5 serves as an integrity check on login. Two attacks combine: (1) IV manipulation: XOR IV bytes to change the decrypted first block from the source MD5 to the target MD5. (2) Block truncation: register with `pad("admin") + 16_junk_bytes`, then strip trailing ciphertext blocks — AES-CBC has no length field, so shorter ciphertext decrypts validly if PKCS7 padding is correct.
+**Pattern:** Service encrypts `MD5(padded_name) || padded_name` with AES-CBC. The MD5 serves as an integrity check on login. Two attacks combine: (1) IV manipulation: XOR IV bytes to change the decrypted first block from the source MD5 to the target MD5. (2) Block truncation: register with `pad(b"admin", 16) + 16_junk_bytes`, then strip trailing ciphertext blocks — AES-CBC has no length field, so shorter ciphertext decrypts validly if PKCS7 padding is correct.
 
 ```python
+from Crypto.Util.Padding import pad
+
 # Forge IV to flip MD5 from registered user to "admin"
-source_md5 = md5(pad("admin") + b"A"*16)
-target_md5 = md5(pad("admin"))
+source_md5 = md5(pad(b"admin", 16) + b"A"*16)
+target_md5 = md5(pad(b"admin", 16))
 new_iv = bytes(a ^ b ^ c for a, b, c in zip(original_iv, source_md5, target_md5))
 
 # Strip last 2 blocks (junk + PKCS padding block)
@@ -217,7 +219,7 @@ img = 'encrypted_file.enc'
 
 # File mtime IS the random seed used at encryption time
 random.seed(int(os.stat(img).st_mtime))
-iv = ''.join(random.choice(string.letters + string.digits) for _ in range(16))
+iv = ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(16))
 
 aes = AES.new(password, AES.MODE_CFB, iv.encode())
 with open(img, 'rb') as f:
@@ -290,11 +292,30 @@ for guess in range(256):
 # 3. Gaussian elimination to find 256 linearly independent vectors
 # 4. Target: h_new XOR (XOR of sha256(basis_files)) = h_orig
 # 5. Solve the linear system to find which basis files to include
+from sympy import Matrix
+
+M = Matrix([hash_to_bits(sha256(f)) for f in basis_files])
+target = Matrix([hash_to_bits(sha256(malicious_zip))[i] ^ hash_to_bits(original_hash)[i] for i in range(256)])
+# Solve M^T * x = target over GF(2) (solve_left => x*M = target => M^T*x = target)
+solution = M.T.gauss_jordan_solve(target)  # reduce mod 2; or use rref iszerofunc
+# For GF(2), reduce entries mod 2 after rref
+```
+
+<details><summary>Sage fallback (optional)</summary>
+
+```python
+# 1. Generate ~300 random valid Python files
+# 2. Compute SHA-256 of each -> 256-bit vectors over GF(2)
+# 3. Gaussian elimination to find 256 linearly independent vectors
+# 4. Target: h_new XOR (XOR of sha256(basis_files)) = h_orig
+# 5. Solve the linear system to find which basis files to include
 from sage.all import GF, matrix
 M = matrix(GF(2), [hash_to_bits(sha256(f)) for f in basis_files])
 target = hash_to_bits(sha256(malicious_zip)) ^ hash_to_bits(original_hash)
 solution = M.solve_left(target)
 ```
+
+</details>
 
 **Key insight:** SHA-256 hashes are 256-bit vectors over GF(2). Given ~256 random hashes, they almost certainly span the full space, meaning you can XOR-combine them to produce any target 256-bit value. This breaks XOR-based aggregate hash verification: if the system checks `XOR(sha256(file_i)) == expected`, you can replace files while maintaining the aggregate. The attack does NOT find SHA-256 collisions -- it exploits the linearity of XOR aggregation over non-linear hash outputs.
 
@@ -322,10 +343,12 @@ forged_mac = mac1 ^ mac2 ^ mac3  # XOR cancellation = fmac(cmdline)
 **Pattern:** Flawed HMAC computes `sha256((key XOR msg) + msg)` where `+` is bitwise addition (not concatenation). Sending `msg=0` gives `sha256(key)`. For bit position `i`, sending `msg=2^i`: if key bit `i` is set, XOR clears it and addition restores it, giving the same hash. (Midnight Sun CTF 2018)
 
 ```python
+from Crypto.Util.number import long_to_bytes
+
 key_hash = get_digest(b'\x00')  # sha256(key + 0) = sha256(key)
 key = 0
 for i in range(key_bits):
-    digest = get_digest(int_to_bytes(2**i))
+    digest = get_digest(long_to_bytes(2**i))
     if digest == key_hash:
         key |= (1 << i)  # bit i is set in key
 ```
@@ -339,11 +362,17 @@ for i in range(key_bits):
 **Pattern:** AES-CBC given: full ciphertext, known plaintext from block 2 onward, partial key. Recover the missing IV by first brute-forcing missing key bytes via block 2 (which does not depend on the IV), then XOR plaintext[0] with `AES_decrypt(ct[0], K)` to get the IV.
 
 ```python
+import itertools, string
+from Crypto.Cipher import AES
+
 for tail in itertools.product(string.printable, repeat=2):
     K = base_key + ''.join(tail).encode()
-    if AES.new(K, AES.MODE_ECB).decrypt(ct)[16:32] == plaintext[16:32]:
-        raw = AES.new(K, AES.MODE_ECB).decrypt(ct[:16])
-        IV = bytes(a ^ b for a, b in zip(raw, plaintext[:16]))
+    # Block 2 = AES_dec(ct[16:32]) XOR ct[0:16] -- IV-independent, so compare the
+    # CBC plaintext, not the raw ECB decryption.
+    raw = AES.new(K, AES.MODE_ECB).decrypt(ct[16:32])
+    if bytes(a ^ b for a, b in zip(raw, ct[:16])) == plaintext[16:32]:
+        IV = bytes(a ^ b for a, b in zip(AES.new(K, AES.MODE_ECB).decrypt(ct[:16]),
+                                         plaintext[:16]))
         break
 ```
 
@@ -377,10 +406,47 @@ for ch in string.printable:
 **Pattern:** Service sends 40 plaintext/ciphertext pairs over the network. Extract from pcap with tshark, build a 40×40 matrix `A` and vector `b` over `GF(p)`, then solve for the unknown AES round-key bytes.
 
 ```python
+from sympy import Matrix
+
+A = Matrix(A_rows)
+b_vec = Matrix(b)
+# Solve A * key = b over GF(p) (manual elimination, records pivot rows only)
+def solve_mod(A, b, mod):
+    n = A.cols
+    M = [[int(A[i,j] % mod) for j in range(n)] + [int(b[i] % mod)] for i in range(A.rows)]
+    # forward elimination
+    row = 0
+    sol = [0]*n
+    where = [-1]*n
+    for col in range(n):
+        sel = next((i for i in range(row, len(M)) if M[i][col] % mod != 0), None)
+        if sel is None: continue
+        M[row], M[sel] = M[sel], M[row]
+        where[col]=row
+        inv = pow(M[row][col], -1, mod)
+        M[row]=[(x*inv)%mod for x in M[row]]
+        for i in range(len(M)):
+            if i!=row and M[i][col]!=0:
+                f=M[i][col]
+                M[i]=[(M[i][j]-f*M[row][j])%mod for j in range(n+1)]
+        row+=1
+    for i in range(n):
+        if where[i]!=-1:
+            sol[i]=M[where[i]][n]
+    return Matrix(sol)
+
+key = solve_mod(A, b_vec, p)
+```
+
+<details><summary>Sage fallback (optional)</summary>
+
+```python
 from sage.all import matrix, GF
 A = matrix(GF(p), 40, A_rows)
 key = A.solve_right(vector(GF(p), b))
 ```
+
+</details>
 
 Use `tshark -r file.pcap -Y 'data.len>0' -T fields -e data` to dump the packet bytes, parse into rows, feed to Sage.
 
@@ -442,9 +508,8 @@ buf    = bytearray(cookie)
 #   block 3: "ssword': ''}"
 
 # To flip byte 10 of plaintext block 2, XOR byte 10 of ciphertext block 1.
-# With IV-prefixed layout: index = 16 (IV) + 0*16 (C1) + 10 = 26
-#   (or 0*16 + 10 = 10 if there is no separate IV prepended)
-offset = 10
+# cookie is IV || C1 || C2 || ..., so C1 starts at index 16: 16 + 10 = 26
+offset = 26
 buf[offset] ^= ord('0') ^ ord('1')             # 0x30 ^ 0x31 = 0x01
 
 forged_cookie = b64encode(bytes(buf)).decode()

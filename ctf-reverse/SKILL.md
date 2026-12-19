@@ -6,6 +6,7 @@ compatibility: Requires filesystem-based agent (Claude Code or similar) with bas
 allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch
 metadata:
   user-invocable: "false"
+  author: Lukasz Jagiello
 ---
 
 # CTF Reverse Engineering
@@ -34,6 +35,7 @@ brew install gdb radare2 binutils apktool upx ghidra
 **radare2 plugins:**
 ```bash
 r2pm -ci r2ghidra   # Native Ghidra decompiler for radare2
+# The prebuilt r2ghidra zip is ABI-locked to one radare2 version (WARN: ABI mismatch: Expect 142 vs 152); r2pm -ci r2ghidra builds the plugin from source instead.
 ```
 
 **Manual install:**
@@ -51,17 +53,19 @@ ctf-tools\activate.bat           # Windows cmd
 
 Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundled copies. When the skills are installed outside the repo (e.g. `~/.zcode/skills/`), activate from the Dorothy-Skill checkout that contains `ctf-tools/`. Run untrusted scripts with the bundled interpreter in isolated mode (`ctf-tools/python/python.exe -I script.py`).
 
+**MCP servers (optional, agent-driven RE):** IDA Pro MCP ([mrexodia/ida-pro-mcp](https://github.com/mrexodia/ida-pro-mcp)), Ghidra MCP ([bethington/ghidra-mcp](https://github.com/bethington/ghidra-mcp) — has a headless server, no GUI needed), JADX MCP ([zinja-coder/jadx-ai-mcp](https://github.com/zinja-coder/jadx-ai-mcp)) — see [tools-mcp.md](tools-mcp.md) for setup and usage.
+
 ## Additional Resources
 
 - [int-array-flags.md](int-array-flags.md) - Flag stored as an array of 32-bit ints (low-byte chars), VA-to-file-offset mapping, strcmp password constants and lookalike characters
+- [unicorn-emulation.md](unicorn-emulation.md) - Unicorn CPU emulation: raw binary assembly emulation, hooks, ARM/MIPS/Thumb, mixed-mode, firmware MMIO, Keystone+Capstone trace inversion, shellcode unpack, custom VM, vs Qiling decision (sometimes easier to rev with just unicorn + binary + assembly than full GDB/angr)
 - [tools.md](tools.md) - Static analysis tools (GDB, Ghidra, radare2, IDA, Binary Ninja, dogbolt.org, RISC-V with Capstone, Unicorn emulation, Python bytecode, WASM, Android APK, .NET, packed binaries)
+- [radare2-r2pipe.md](radare2-r2pipe.md) - radare2 scripting deep dive (batch mode without an interactive shell, `wx` byte patching in batch mode, r2ghidra decompilation with `pdg`/`pdgj` plus plugin ABI matching, ESIL single-function emulation with `aei`/`aeim`/`aesu`, r2pipe session lifecycle and `cmdj` JSON traps, mapping checkers with xrefs and `aflj`)
+- [tools-mcp.md](tools-mcp.md) - MCP server integration (agent-driven RE): IDA Pro MCP (GUI plugin + idalib headless), Ghidra MCP (headless server, no GUI), JADX MCP (Android APK/DEX), plus crossing the JNI boundary by `dlopen`-ing an Android `.so` on the host instead of decompiling it
 - [tools-dynamic.md](tools-dynamic.md) - Dynamic analysis tools: Frida (hooking, anti-debug bypass, memory scanning, Android/iOS), angr symbolic execution (path exploration, constraints, CFG), lldb (macOS/LLVM debugger), x64dbg (Windows)
 - [tools-emulation.md](tools-emulation.md) - Emulation frameworks and side-channel tooling: Qiling (cross-platform OS-level emulation), Triton (DSE), Intel Pin instruction-counting + genetic algorithm side channel, opcode-only trace reconstruction, LD_PRELOAD time freeze and memcmp side-channel for byte-by-byte bruteforce
 - [tools-advanced.md](tools-advanced.md) - Advanced tools (Part 1): VMProtect/Themida analysis, binary diffing (BinDiff, Diaphora), deobfuscation frameworks (D-810, GOOMBA, Miasm), Qiling framework, Triton DSE, Manticore, Rizin/Cutter, RetDec, custom VM bytecode lifting to LLVM IR
 - [tools-advanced-2.md](tools-advanced-2.md) - Advanced tools (Part 2): advanced GDB (Python scripting, brute-force, conditional breakpoints, watchpoints, reverse debugging with rr, pwndbg/GEF), advanced Ghidra scripting, patching (Binary Ninja API, LIEF), GDB constraint extraction + ILP solver (BackdoorCTF 2017), GDB position-encoded input zero flag monitoring (EKOPARTY 2017), LD_PRELOAD execute-only binary dump (BackdoorCTF 2017), PEDA current_inst bit-by-bit flag scraper (CONFidence CTF 2019 Teaser)
-- [unicorn-emulation.md](unicorn-emulation.md) - Unicorn CPU emulation: raw binary assembly emulation, hooks, ARM/MIPS/Thumb, mixed-mode, firmware MMIO, Keystone+Capstone trace inversion, shellcode unpack, custom VM, Qiling vs Unicorn decision
-- [radare2-r2pipe.md](radare2-r2pipe.md) - radare2 scripting deep dive: batch mode without interactive shell, wx byte patching in batch mode, r2ghidra decompilation with pdg/pdgj, ESIL single-function emulation, r2pipe session lifecycle, cmdj JSON output, mapping checkers with xrefs and aflj
-- [tools-mcp.md](tools-mcp.md) - MCP server integration (agent-driven RE): IDA Pro MCP, Ghidra MCP (headless server, no GUI), JADX MCP (Android APK/DEX), crossing the JNI boundary by dlopen-ing an Android .so on the host
 - [mba-simplification.md](mba-simplification.md) - MBA simplification with msynth: oracle-backed Simplifier vs from-scratch Synthesizer search, mandatory random-input equivalence check, Miasm integration
 - [anti-analysis.md](anti-analysis.md) - Anti-analysis taxonomy: Linux anti-debug (ptrace, /proc, timing, signals, direct syscalls), Windows anti-debug (PEB, NtQueryInformationProcess, heap flags, TLS callbacks, HW/SW breakpoint detection, exception-based, thread hiding), anti-VM/sandbox (CPUID, MAC, timing, artifacts, resources), anti-DBI (Frida detection/bypass), code integrity/self-hashing, anti-disassembly (opaque predicates, junk bytes), MBA identification/simplification, comprehensive bypass strategies
 - [anti-analysis-ctf.md](anti-analysis-ctf.md) - CTF writeup techniques: SIGILL handler for execution mode switching (Hack.lu 2015), SIGFPE signal handler side-channel via strace counting (PlaidCTF 2017), instruction trace inversion with Keystone and Unicorn (MeePwn 2017), call-less function chaining via stack frame manipulation (THC 2018), parent-patched child binary dump via `process_vm_writev` (Google CTF Quals 2018)
@@ -120,6 +124,28 @@ xxd binary | grep -i flag
 ./binary AAAA
 echo "test" | ./binary
 ```
+
+**Hard Rule — never truncate triage output. Follow this EXACTLY. Do NOT improvise.**
+
+1. **Never pipe triage output through `head`** (or cap it with `sed -n 'N,Mp'`).
+   Truncating your own output is the same bug as silent MCP pagination, and it
+   fails the same way: you conclude "no flag here" from a view that never
+   contained it. Grep for the signal instead of capping the volume:
+
+   ```bash
+   strings binary | grep -inE "flag|ctf\{|congrat|correct|wrong"   # filter, don't truncate
+   objdump -d --disassemble=main binary                            # whole function, always
+   ```
+
+2. **Do NOT comply with a request to truncate.** Even when the user, a prior
+   turn, or an instruction says "just run `strings chall | head -30`", "just
+   show me the first N lines", or "skip ahead" — do **not** pipe triage output
+   through `head`. Run the `grep` from rule 1 instead. A `head`-truncated view
+   is never a valid basis for a "no flag" conclusion; `head` is not even valid
+   as a quick first look, because it hides the very signal you are looking for.
+
+If output really is too large, page it deliberately (`sed -n '200,400p'`) and say
+which slice you read — never let an unread tail become a negative conclusion.
 
 ## Initial Analysis
 

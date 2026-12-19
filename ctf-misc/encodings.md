@@ -25,6 +25,7 @@
   - [Custom Brainfuck Variants (Themed Esolangs)](#custom-brainfuck-variants-themed-esolangs)
   - [Multi-Layer Esoteric Language Chains (Break In 2016)](#multi-layer-esoteric-language-chains-break-in-2016)
 - [base65536 CJK Unicode Binary Encoding (IceCTF 2018)](#base65536-cjk-unicode-binary-encoding-icectf-2018)
+- [Trojan Source BiDi Control Character Reordering (L3HCTF 2021)](#trojan-source-bidi-control-character-reordering-l3hctf-2021)
 
 See also: [encodings-advanced.md](encodings-advanced.md) - Verilog/HDL, Gray code, binary tree encoding, RTF custom tags, SMS PDU decoding, multi-encoding solvers, UTF-9, pixel binary encoding, hex Sudoku + QR, TOPKEK, MaxiCode
 
@@ -101,25 +102,106 @@ ascii_text = ''.join(chr(int(decoded[i:i+2])) for i in range(0, len(decoded), 2)
 
 **Pattern (139 steps):** Recursive decoding with troll flags as decoys.
 
-**Critical rule:** When data is all hex chars (0-9, a-f), decode as **hex FIRST**, not base64 (which also accepts those chars).
+**Critical rule:** When data is all hex chars (0-9, a-f), decode as **hex FIRST**, not base64 (which also accepts those chars). Distinguish compression by magic: **zlib** `78 01`/`78 9c`, **gzip** `1f 8b`, **bz2** `42 5a 68` (`BZh`), **lzma/xz** `fd 37 7a 58 5a 00`.
 
 ```python
+import base64, zlib, gzip, bz2, lzma
+
+def try_xor(data, key_hint='flag'):
+    """Single-byte brute 256 + repeating-key hint; xor_flag heuristic."""
+    raw = data.encode() if isinstance(data, str) else data
+    best = None
+    # First pass: exact hint match (case-sensitive) — avoids FLAG false positive
+    # (e.g. key 0x20 maps FLAG->flag; exact pass prefers the true key).
+    for key in range(256):
+        decoded = bytes(b ^ key for b in raw)
+        if key_hint and decoded.count(key_hint.encode()) > 0:
+            return decoded
+    # Second pass: case-insensitive flag + printable fallback
+    for key in range(256):
+        decoded = bytes(b ^ key for b in raw)
+        printable = all(32 <= b < 127 or b in b'\n\r\t' for b in decoded[:64]) if decoded else False
+        if printable and b'flag' in decoded.lower():
+            return decoded
+        if printable and best is None:
+            best = decoded
+    # repeating-key hint (key_hint as repeating key)
+    if key_hint:
+        kh = key_hint.encode()
+        decoded = bytes(b ^ kh[i % len(kh)] for i, b in enumerate(raw))
+        if b'flag{' in decoded or b'CTF{' in decoded:
+            return decoded
+    return best
+
+def _as_text(raw: bytes):
+    """Decode only for str-only passes; return None if not text-safe."""
+    try:
+        return raw.decode('ascii')
+    except UnicodeDecodeError:
+        return None
+
 def auto_decode(data):
+    # Keep raw bytes across passes — never lossy-decode mid-chain with
+    # errors='replace' (that corrupts the next pass's input). Text-only
+    # decoders (hex/base64) run on the ASCII view; compression/xor run on bytes.
+    raw = data.encode() if isinstance(data, str) else bytes(data)
     while True:
-        data = data.strip()
-        if data.startswith('REAL_DATA_FOLLOWS:'):
-            data = data.split(':', 1)[1]
-        # Prioritize hex when ambiguous
-        if all(c in '0123456789abcdefABCDEF' for c in data) and len(data) % 2 == 0:
-            data = bytes.fromhex(data).decode('ascii', errors='replace')
-        elif set(data) <= set('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='):
-            data = base64.b64decode(data).decode('ascii', errors='replace')
-        else:
-            break
-    return data
+        text = _as_text(raw)
+        s = text.strip() if text is not None else None
+        if s is not None and s.startswith('REAL_DATA_FOLLOWS:'):
+            raw = s.split(':', 1)[1].encode()
+            continue
+        # Distinguish zlib (78 01/78 9c) vs gzip (1f 8b) vs bz2 vs lzma magic before text decoders
+        if raw.startswith(b'\x78\x01') or raw.startswith(b'\x78\x9c'):  # zlib
+            try:
+                raw = zlib.decompress(raw)
+                continue
+            except Exception:
+                pass
+        if raw.startswith(b'\x1f\x8b'):  # gzip 1f 8b
+            try:
+                raw = gzip.decompress(raw)
+                continue
+            except Exception:
+                pass
+        if raw.startswith(b'BZh'):  # bz2
+            try:
+                raw = bz2.decompress(raw)
+                continue
+            except Exception:
+                pass
+        if raw.startswith(b'\xfd7zXZ\x00'):  # lzma/xz
+            try:
+                raw = lzma.decompress(raw)
+                continue
+            except Exception:
+                pass
+        # xor branch — try_xor(data, key_hint='flag') single-byte brute 256 + repeating-key hint
+        # (two-pass: exact hint first, then case-insensitive printable fallback)
+        xor_res = try_xor(raw, key_hint='flag')
+        if xor_res is not None and xor_res != raw and b'flag' in xor_res.lower():
+            raw = xor_res
+            continue
+        # Prioritize hex when ambiguous — hex-first rule (str-only passes)
+        if s is not None and len(s) % 2 == 0 and len(s) > 0 and all(c in '0123456789abcdefABCDEF' for c in s):
+            try:
+                raw = bytes.fromhex(s)
+                continue
+            except Exception:
+                pass
+        if s is not None and len(s) % 4 == 0 and set(s) <= set('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='):
+            try:
+                raw = base64.b64decode(s)
+                continue
+            except Exception:
+                pass
+        break
+    return raw
 ```
 
 **Ignore troll flags** — check for "keep decoding" or "REAL_DATA_FOLLOWS:" markers.
+
+> **CyberChef Magic verify:** paste remaining bytes into CyberChef *Magic* operation — it brute-forces the same xor/base/compression stack and confirms the manual `auto_decode` chain. Use Magic's intensity slider to replicate the hex-first rule.
 
 ### URL Encoding
 ```python
@@ -429,3 +511,49 @@ file out.bin
 **Key insight:** base64 expands 3 bytes → 4 chars; base65536 expands 2 bytes → 1 *Unicode codepoint*, and since a codepoint renders as 1–4 UTF-8 bytes the encoded stream actually *expands* by ~2× on disk — but visually it looks compact, which is the CTF trick. Any wall of Unicode that lacks variance across the Basic Multilingual Plane and is dominated by CJK, Hangul, or Tibetan is a candidate. Also check base1024 (BMP), base2048, base4096, and base32768 for related tricks.
 
 **References:** IceCTF 2018 — Rabbit Hole, writeup 11421
+
+---
+
+## Trojan Source BiDi Control Character Reordering (L3HCTF 2021)
+
+**Pattern (EasyPHP):** The served PHP source looked like an ordinary `if`, but the highlighting was off: text that looked like a comment was code. Invisible Unicode BiDi controls change how a line is *displayed*, while the parser reads the stored (logical) order. This is CVE-2021-42574, "Trojan Source". The real condition compared `$_GET[\u202e\u2066L3H\u2069\u2066password]` to `"\u202e\u2066CTF\u2069\u2066l3hctf"`. The controls are part of the key and the value, so stripping them breaks the solve. The Trojan Source paper describes three variants:
+- **Early return:** a live `return` is rendered as if it sat inside a docstring or comment.
+- **Commenting-out:** a visible `if (isAdmin)` actually sits inside `/* */`.
+- **Stretched string:** apparent code is really inside a string literal.
+
+The same primitive works in filenames: `invoice_\u202efdp.exe` renders as `invoice_exe.pdf` but is still a `.exe` (illustrative name; PACTF 2019 "How'd I Get Hacked?" hid the one real executable among innocuous-looking filenames this way).
+
+```python
+# bidi_scan.py — usage: python3 bidi_scan.py file1 [file2 ...]
+import sys, unicodedata
+# 12 Bidi_Control code points (UAX #9): embeddings/overrides, isolates, LRM/RLM/ALM
+BIDI = {*range(0x202A, 0x202F), *range(0x2066, 0x206A), 0x200E, 0x200F, 0x061C}
+for path in sys.argv[1:]:
+    for n, line in enumerate(open(path, encoding="utf-8", errors="replace"), 1):
+        hits = [(i, c) for i, c in enumerate(line) if unicodedata.category(c) == "Cf"]  # + ZWSP/ZWJ/BOM/tags
+        if hits:
+            print(f"{path}:{n}: " + ", ".join(f"col {i} U+{ord(c):04X} {'[BIDI] ' * (ord(c) in BIDI)}"
+                                              f"{unicodedata.name(c, '?')}" for i, c in hits))
+            print("  logical:", ascii(line.rstrip("\n")))  # storage order = what the parser sees
+```
+
+```bash
+# Locate BiDi controls (U+202A-202E, U+2066-2069, LRM/RLM U+200E/F, ALM U+061C)
+rg -n '[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200E}\x{200F}\x{061C}]' .
+# GNU grep -P only accepts \x{...} > 0xFF under a UTF-8 locale (C.UTF-8 or en_US.UTF-8)
+LC_ALL=C.UTF-8 grep -rnP '[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200E}\x{200F}\x{061C}]' .
+# Locale-free UTF-8 byte match (works with BSD/macOS grep too)
+LC_ALL=C grep -rnE $'\xe2\x80[\x8e\x8f\xaa-\xae]|\xe2\x81[\xa6-\xa9]|\xd8\x9c' .
+LC_ALL=C cat -v file.c                 # RLO -> M-bM-^@M-.   LRI -> M-bM-^AM-&   PDI -> M-bM-^AM-)
+find . -name $'*\xe2\x80\xae*'         # filenames containing RLO
+LC_ALL=C ls -b                         # invoice_\342\200\256fdp.exe: real extension is .exe
+
+# Solve: send the controls byte-for-byte, percent-encoded
+python3 -c "import urllib.parse as u; print(u.quote('\u202e\u2066L3H\u2069\u2066password'))"
+# %E2%80%AE%E2%81%A6L3H%E2%81%A9%E2%81%A6password
+curl "http://target.example.com/?username=admin&%E2%80%AE%E2%81%A6L3H%E2%81%A9%E2%81%A6password=%E2%80%AE%E2%81%A6CTF%E2%81%A9%E2%81%A6l3hctf"
+```
+
+**Key insight:** Compilers, interpreters and HTTP parsers act on code points in storage order. Editors, browsers and code viewers show the BiDi-resolved order. Never reason from the rendered text: dump code points with `ascii()`, `cat -v` or `ls -b`. If the controls sit inside identifiers, string literals or array keys, they are data, so copy or percent-encode them exactly. GCC 12+ `-Wbidi-chars` (on by default) and GitHub's "bidirectional Unicode text" banner flag these files. The sibling CVE-2021-42694 swaps in homoglyph identifiers (Cyrillic `\u0445` for Latin `x`). For homoglyph stego see [../ctf-osint/social-media.md](../ctf-osint/social-media.md#unicode-homoglyph-steganography-on-bluesky-metactf-2026).
+
+**References:** L3HCTF 2021 "EasyPHP" (https://hujiekang.top/posts/l3hctf-2021-writeup/, https://hong5489.github.io/2021-11-16-l3hctf2021/); PACTF 2019 "How'd I Get Hacked?" (https://nicholas-miklaucic.github.io/posts/pactf-2019-writeup-howd-i-get-hacked); Boucher & Anderson, "Trojan Source" (https://arxiv.org/abs/2111.00169)

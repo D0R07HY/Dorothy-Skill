@@ -62,6 +62,7 @@ Conventions:
 - Start each technique with an h2 (`##`) heading
 - Include working code examples in fenced code blocks with a language tag
 - Use placeholder hostnames (`example.com`, `attacker.com`) — never real infrastructure
+- Install lines (`pip`, `uvx`, `cargo`, …) must name the package the tool's authors publish: check the registry page links back to the tool's repository. If the tool is not published there, give its `git clone` or release download instead, because agents run these lines and anyone can claim an unused name. `tests/test_install_names.py` fails on names already known to be wrong
 - Attribute the source CTF/competition in the heading when known
 - Keep explanations concise — this is a quick reference, not a tutorial
 
@@ -71,10 +72,15 @@ After adding a technique, update the parent `SKILL.md`:
 
 - Add the technique to the **Additional Resources** list if you modified an existing file
 - If you created a new technique file, add a new entry to the list with a relative link
+- Keep the `SKILL.md` body (everything after the frontmatter) at or under 24,000 bytes. Some loaders, such as Antigravity, silently drop the rest, and `tests/test_skill_body_size.py` fails CI above that size. If your change would go over, move one-liner sections into the skill's `field-notes.md` (create it if needed) and leave a short pointer in `SKILL.md`.
 
 ### 4. Update the README table
 
 Update the skill's row in `README.md`: increment the **Files** count if you added a new file, and add the technique name to the **Description** column.
+
+### PayloadsAllTheThings — external bulk payloads (ctf-web)
+
+Bulk web payloads live externally in [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings) — on-demand clone, gitignored at `ctf-web/payloads/` and `~/.ctf-tools/PayloadsAllTheThings` (installed via `bash scripts/install_ctf_tools.sh pat`, included in `all`). Don't copy bulk wordlists into technique files. Instead, add a reference to `ctf-web/pat-reference.md` and include at most 2–3 exemplar payloads inline with attribution. The installer and `ctf-web` skill handle lazy cloning when the payloads dir is missing.
 
 ## Creating a New Skill Category
 
@@ -109,6 +115,8 @@ Frontmatter rules enforced by tests:
 
 ## Running Tests Locally
 
+Run tests with the project's Python (CI uses 3.14).
+
 ```bash
 # Run all tests
 python -m pytest tests/ -v
@@ -116,9 +124,17 @@ python -m pytest tests/ -v
 # Run just the frontmatter validation
 python -m pytest tests/test_skill_frontmatter.py -v
 
+# Crypto snippet vectors (pure-Python, Sage fallbacks collapsed)
+python -m pytest tests/test_crypto_snippets.py -v
+
+# Verify all ctf-crypto python code blocks compile / syntax-check
+python scripts/verify_crypto_examples.py
+
 # Run the security auditor on a specific skill
 python3 scripts/skill_security_auditor.py ctf-web --strict --json
 ```
+
+Local scratch (one-off experiments, ad-hoc scripts) should not be committed. Keep the tree clean of `.venv/`/`venv/` and stray debug files.
 
 ### Running pre-commit checks manually
 

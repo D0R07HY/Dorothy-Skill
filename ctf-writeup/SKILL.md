@@ -7,6 +7,7 @@ allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch
 metadata:
   user-invocable: "true"
   argument-hint: "[challenge-name]"
+  author: Lukasz Jagiello
 ---
 
 # CTF Write-up Generator
@@ -52,7 +53,7 @@ Write the writeup file as `writeup.md` (or `writeup-<challenge-name>.md`) using 
 title: "<Challenge Name>"
 ctf: "<CTF Event Name>"
 date: YYYY-MM-DD
-category: web|pwn|crypto|reverse|forensics|osint|malware|misc
+category: web|pwn|crypto|reverse|forensics|osint|malware|misc|ai-ml
 difficulty: easy|medium|hard
 points: <number>
 flag_format: "flag{...}"
