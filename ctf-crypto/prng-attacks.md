@@ -13,6 +13,7 @@ Advanced CTF-specific PRNG attacks from 2017 onward. For foundational PRNG recov
 - [randcrack-Fed DSA k Prediction (CSAW CTF 2018)](#randcrack-fed-dsa-k-prediction-csaw-ctf-2018)
 - [Time-Seeded PRNG Offset via Format-String Global Write (FireShell 2019)](#time-seeded-prng-offset-via-format-string-global-write-fireshell-2019)
 - [NTP-Poisoned PRNG State Leak via UUID XOR (RuCTFe 2018)](#ntp-poisoned-prng-state-leak-via-uuid-xor-ructfe-2018)
+- [LCG State Recovery from Known-Plaintext Keystream (ASEAN CTF 2026)](#lcg-state-recovery-from-known-plaintext-keystream-asean-ctf-2026)
 
 ---
 
@@ -255,3 +256,47 @@ predicted = [libc.rand() for _ in range(n)]
 **Key insight:** Any randomness mixed via XOR with a user-controlled value is the same as giving the attacker the state directly. Check all time sources for user control.
 
 **References:** RuCTFe 2018 — vch, writeup 12146
+
+---
+
+## LCG State Recovery from Known-Plaintext Keystream (ASEAN CTF 2026)
+
+**Pattern (SCADA Pulse):** Telemetry frames are `plaintext XOR keystream`, where the keystream is successive 8-byte little-endian outputs of a 64-bit LCG `s_{i+1} = a*s_i + c (mod 2^64)`. A few known plaintext/ciphertext pairs (JSON keys like `{"t":21}`) reveal the states `X_i = LE(ct XOR pt)`. Two consecutive states recover the parameters:
+
+```
+d_i = X_{i+1} - X_i mod 2^64
+a   = d_1 * d_0^{-1} mod 2^64
+c   = (X_1 - a*X_0) mod 2^64
+```
+
+Then continue the state from the last known `X` and XOR the long ciphertext.
+
+```python
+M = 1 << 64
+pairs = [(b'{"t":21}', "0b7d3ee40eb48331"), (b'{"p":45}', "84f572a649713f25"),
+         (b'{"f":80}', "59d81f22df88f23a"), (b'{"l":92}', "3275d51f0d353b18"),
+         (b'{"v":12}', "5f32b01e48d63670")]
+X = []
+for pt, cthex in pairs:
+    ct = bytes.fromhex(cthex)
+    X.append(int.from_bytes(bytes(a ^ b for a, b in zip(pt, ct)), "little"))
+
+d = [(X[i+1] - X[i]) % M for i in range(len(X) - 1)]
+a = d[1] * pow(d[0], -1, M) % M        # 0x5851f42d4c957f2d
+c = (X[1] - a * X[0]) % M              # 0x14057b7ef767814f
+
+st = X[-1]
+ks = bytearray()
+for _ in range(len(EMERGENCY_CT) // 8):
+    st = (a * st + c) % M
+    ks += st.to_bytes(8, "little")
+print(bytes(x ^ y for x, y in zip(EMERGENCY_CT, ks)).decode())
+```
+
+**Notes:**
+- The constants `a = 6364136223846793005 (0x5851f42d4c957f2d)`, `c = 1442695040888963407 (0x14057b7ef767814f)` are the classic MMIX/PCG 64-bit LCG pair — matching them confirms the guess.
+- If the keystream chunk alignment is unknown, try all 8 byte offsets; if plaintext length isn't a multiple of 8, trim the final partial state.
+- Full-period LCGs always have odd `a` (invertible mod 2^64); `pow(d0, -1, 2**64)` works in Python 3.8+.
+- Known plaintext can come from fixed JSON keys, protocol headers, or padding — any 8-byte aligned fragment works, even not adjacent ones if you have ≥2 state values.
+
+**References:** ASEAN CTF 2026 — SCADA Pulse (HydraPulse RTU, emergency-shutdown JSON containing `auth_token`).

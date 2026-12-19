@@ -16,6 +16,8 @@
 - [Music Note Interval Steganography (DefCamp 2017)](#music-note-interval-steganography-defcamp-2017)
 - [Ruby Array#unpack Buffer Under-Read CVE-2018-8778 (Codegate 2019)](#ruby-arrayunpack-buffer-under-read-cve-2018-8778-codegate-2019)
 - [Binary Grid Text to QR Image + XOR Key (Pragyan CTF 2019)](#binary-grid-text-to-qr-image--xor-key-pragyan-ctf-2019)
+- [Evil Numbers: Even-Popcount Index Selection (ASEAN CTF 2026)](#evil-numbers-even-popcount-index-selection-asean-ctf-2026)
+- [PDF Content Streams: ASCII85 + Flate Decoding (ASEAN CTF 2026)](#pdf-content-streams-ascii85--flate-decoding-asean-ctf-2026)
 
 ---
 
@@ -502,3 +504,86 @@ print(pt)
 **Key insight:** Binary-grid text files are often "render me" puzzles — one pixel per bit, scale by 4-8x so `zbarimg`/`pyzbar` can find the finder patterns. If the decoded bytes are printable-ish but nonsense (e.g. `9YQ8S_VY^`), try short repeating-key XOR with the word `flag`, the CTF name, or `ctf{` — XORing the first 5 bytes of ciphertext with `pctf{` recovers the key immediately.
 
 **References:** Pragyan CTF 2019 — EXORcism, writeup 13835
+
+---
+
+## Evil Numbers: Even-Popcount Index Selection (ASEAN CTF 2026)
+
+**Pattern (Iron Monolith):** A clue (here `SYS_CODE: 12-21-18-18-21-}-26-14-11-11-|-15-18-20-{-19`, decoded with a per-token shift of 6 -> `FOLLOW THE EVIL NUM`) points to **evil numbers**: non-negative integers whose binary representation has an even number of 1 bits (0, 3, 5, 6, 9, 10, 12, 15, ...). The data is an indexed list (e.g. 107 tracks `(hex) N. Title`); keep entries whose index has even popcount and map the hex code to a character.
+
+```python
+import re
+
+pat = re.compile(r"^\(([0-9a-fA-F]{2})\)\s+(\d+)\.\s+(.*)$")
+tracks = {}                                # index -> hex code
+for line in lines:
+    m = pat.match(line.strip())
+    if m:
+        code, idx, title = m.group(1), int(m.group(2)), m.group(3)
+        tracks[idx] = code
+
+flag = "".join(chr(int(tracks[i], 16)) for i in sorted(tracks)
+               if bin(i).count("1") % 2 == 0)
+print(flag)
+```
+
+**SYS_CODE decode recipe:** tokens split on `-`; a numeric token maps to `chr((n - 1 - 6) % 26 + 65)`; a letter token `c` maps to `chr((ord(c) - 6 - 65) % 26 + 65)`; a punctuation token maps to `chr(ord(c) - 6)` (e.g. `}`->`W`, `|`->`V`, `{`->`U`). Adjust the shift by trying 1..25 until the words are English.
+
+**Key insight:** "Evil numbers" / "odious numbers" are standard parity-of-popcount idioms; also try odd popcount ("odious"), squares, primes, Fibonacci. Index bases matter (0 vs 1): if the output is garbled, retry the other base. Parse the line format with a regex and keep code values as hex.
+
+**References:** ASEAN CTF 2026 — Iron Monolith.
+
+---
+
+## PDF Content Streams: ASCII85 + Flate Decoding (ASEAN CTF 2026)
+
+**Pattern (Iron Monolith):** Text is hidden inside PDF content streams (`stream ... endstream`), encoded with ASCII85 then zlib/Flate (`/Filter [/ASCII85Decode /FlateDecode]`). Decode each stream by trying `base64.a85decode(raw, adobe=True, ignorechars=b" \r\n\t")` then `zlib.decompress`, falling back to raw `zlib.decompress`. Then pull literal strings `(...)` (handling `\)` escapes and nested parens) and look at text-showing operators `Tj`/`TJ`.
+
+```python
+import base64, re, zlib
+
+def pdf_streams(data):
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\n?endstream", data, re.S):
+        raw = m.group(1)
+        try:
+            yield zlib.decompress(base64.a85decode(raw, adobe=True, ignorechars=b" \r\n\t"))
+        except Exception:
+            try:
+                yield zlib.decompress(raw)
+            except Exception:
+                pass
+
+def pdf_strings(s):
+    out, i, n = [], 0, len(s)
+    while i < n:
+        if s[i:i+1] == b"(":
+            depth, buf, i = 1, bytearray(), i + 1
+            while i < n and depth:
+                c = s[i:i+1]
+                if c == b"\\" and i + 1 < n:
+                    buf.append(s[i+1]); i += 2; continue
+                if c == b"(": depth += 1
+                elif c == b")":
+                    depth -= 1
+                    if depth == 0:
+                        i += 1; break
+                buf.append(c); i += 1
+            out.append(bytes(buf))
+        else:
+            i += 1
+    return out
+
+data = open("backup_passwords_linerNotes.pdf", "rb").read()
+for st in pdf_streams(data):
+    if b"Tj" in st or b"TJ" in st:
+        for s in pdf_strings(st):
+            print(s.decode("latin1", errors="replace"))
+```
+
+**Notes:**
+- ASCII85 streams may be wrapped `<~ ... ~>`; Python's `a85decode(adobe=True)` expects that framing. If a stream is unframed, strip/attach the wrappers or call `a85decode(raw, adobe=False)`.
+- Streams may be `FlateDecode` only (no ASCII85) — the fallback covers that.
+- PDF literal strings can be hex strings `<...>` too; add a hex branch (`bytes.fromhex`) if plain strings show nothing.
+- Check both the liner notes PDF and its stream text for `SYS_CODE`/clue lines.
+
+**References:** ASEAN CTF 2026 — Iron Monolith.

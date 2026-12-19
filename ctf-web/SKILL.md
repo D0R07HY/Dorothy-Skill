@@ -70,6 +70,7 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 - [node-and-prototype.md](node-and-prototype.md) - Prototype pollution, JS sandbox escape, Node.js attack chains
 - [web3.md](web3.md) - Solidity and Web3 challenge notes
 - [cves.md](cves.md) - CVE-driven techniques you can match against challenge banners, headers, dependency leaks, or version strings
+- [mssql-linked-pivot.md](mssql-linked-pivot.md) - Web leak -> MSSQL creds -> Impacket mssqlclient -> linked-server enumeration (`sys.servers`, `sp_helplinkedsrvlogin`, `fn_my_permissions`) -> `OPENQUERY` pivot and remote `EXEC`
 - [field-notes.md](field-notes.md) - Long-form exploit notes: quick references for SQLi, XSS, LFI, JWT, SSTI, SSRF, command injection, XXE, deserialization, race conditions, auth bypass, and multi-stage chains
 
 ## When to Pivot

@@ -20,6 +20,7 @@ For USB/HID/Bluetooth peripheral capture analysis (mouse/pen drawing recovery, k
 - [RADIUS Shared Secret Cracking (UConn CyberSEED 2017)](#radius-shared-secret-cracking-uconn-cyberseed-2017)
 - [RC4 Stream Identification in Shellcode PCAP (CODE BLUE 2017)](#rc4-stream-identification-in-shellcode-pcap-code-blue-2017)
 - [ICMP Ping Time-Delay Covert Channel (DefCamp 2018)](#icmp-ping-time-delay-covert-channel-defcamp-2018)
+- [Custom UDP Covert Channel Framing and Chunk Reassembly (ASEAN CTF 2026)](#custom-udp-covert-channel-framing-and-chunk-reassembly-asean-ctf-2026)
 
 ---
 
@@ -581,3 +582,44 @@ print(data)
 **Key insight:** ICMP timing covert channels split a continuous latency distribution into discrete bins. The two thresholds matter more than the exact values: any bimodal "fast vs slow" distribution flanked by a "filler" region lets the receiver self-clock. Detect this channel by plotting the histogram of `reply_time - request_time` for all ICMP pairs — legit traffic forms a single Gaussian, covert traffic shows clear modes.
 
 **References:** DefCamp CTF Qualification 2018 — Broken TV, writeup 11415
+
+---
+
+## Custom UDP Covert Channel Framing and Chunk Reassembly (ASEAN CTF 2026)
+
+**Pattern (Beacon in the Dark):** A busy PCAP has one suspicious UDP flow (here dport 9200) speaking a proprietary protocol `BMSP`:
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | magic `BMSP` |
+| 4 | 2 | marker `0x1337` |
+| 6 | 2 | sequence number (big-endian u16) |
+| 8 | 1 | message type (1 tel, 2 sample, 3 text chunk, 0xFF end) |
+| 9 | 1 | payload length |
+| 10 | n | payload |
+
+Type-3 messages slice a runbook into 20-byte chunks. Sort by sequence, keep the first copy per sequence (drop retransmits), concatenate, decode UTF-8.
+
+```python
+from scapy.all import rdpcap, UDP, Raw
+
+chunks = {}
+for p in rdpcap("extracted/beacon-in-the-dark/sensor_stream.pcapng"):
+    if UDP not in p or p[UDP].dport != 9200:
+        continue
+    raw = bytes(p[Raw].load) if Raw in p else b""
+    if len(raw) < 10 or raw[:4] != b"BMSP" or raw[4:6] != b"\x13\x37":
+        continue
+    seq = int.from_bytes(raw[6:8], "big")
+    typ, plen = raw[8], raw[9]
+    data = raw[10:10 + plen]
+    if typ == 3:
+        chunks.setdefault(seq, data)      # first copy wins
+
+text = b"".join(chunks[s] for s in sorted(chunks))
+print(text.decode("utf-8", errors="replace"))
+```
+
+**Key insight:** Custom covert protocols are easy to reverse from the payload itself: fixed magic bytes near offset 0, a repeated constant (port + marker), then a monotonic counter (try 2-byte/4-byte BE and LE). Type bytes usually split "telemetry JSON" from "chunked data". Use `setdefault` so retransmitted chunks cannot overwrite the first-seen copy, and verify the final sequence count (`type 0xFF` payload or max seq) before joining.
+
+**References:** ASEAN CTF 2026 — Beacon in the Dark.
