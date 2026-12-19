@@ -8,6 +8,44 @@ agreed contract with the user; no further explanation is needed before starting.
 > workspace root (e.g. `CTF-SKILL/AGENTS.md`) — do not fork it. Mode changes go
 > through the *Competition Mode* toggle below, not by editing the copy.
 
+## What this repo is — and why the skills exist
+
+This repo is a **CTF solving skill kit** for AI agents. Each folder
+`ctf-<category>/` is an Agent Skill: a `SKILL.md` (routing, workflow,
+prerequisites, local toolkit) plus topic files (`*.md`) holding concrete
+techniques with code. Skills exist so an agent does not have to rediscover,
+every time, the hundreds of patterns CTF challenges reuse — and so a challenge
+is worked in the right order: **triage -> research the matched technique ->
+exploit -> verify the flag**.
+
+**If a user sends you only this repo link with no other instructions:** read
+this file, then `README.md`, then use the `solve-challenge` skill as the entry
+point for whatever challenge they give you. Nothing else is needed.
+
+| Skill | Duty — use it when... |
+| --- | --- |
+| `solve-challenge` | you get a challenge bundle / URL / description and need first-pass triage and routing |
+| `ctf-web` | the target is an HTTP app, API, browser flow, template, auth, or smart-contract surface |
+| `ctf-pwn` | a native binary/service has memory corruption to turn into code execution or privesc |
+| `ctf-reverse` | you must understand a compiled, obfuscated, packed, or VM target before solving |
+| `ctf-crypto` | encryption, hashing, signatures, PRNG, ZKP, number theory, lattices |
+| `ctf-forensics` | disk images, memory dumps, logs, PCAPs, steganography, QR, audio, signals |
+| `ctf-malware` | obfuscated scripts, PE/.NET, C2 traffic, malware config extraction |
+| `ctf-misc` | encodings, jails, custom formats, games, cross-category oddities |
+| `ctf-osint` | public sources, geolocation, DNS, social media, Wayback, Wikidata |
+| `ctf-ai-ml` | ML models, adversarial examples, prompt injection, LLM jailbreaks |
+| `ctf-writeup` | a flag is confirmed and the user wants the write-up (Normal mode only) |
+| `ctf-flag-reporter` | finish a solved or suspected challenge with a clean, copyable flag answer |
+
+How to use a skill: `SKILL.md` is the index — open only the topic file the
+current challenge needs (grep the skill folder for the technique keyword). A
+`ctf-tools/` folder, when present in a clone, carries a bundled interpreter and
+toolkit; see *Local Toolkit* in each `SKILL.md`.
+
+Modes: see [Competition Mode (toggle)](#competition-mode-toggle) — it switches
+Rule 3 between "write the write-up" and "explain the human method, never write
+a write-up".
+
 ## The 4 Rules (mandatory)
 
 ### 1. Solve with parallel sub-agents

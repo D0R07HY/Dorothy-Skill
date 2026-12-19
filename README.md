@@ -2,6 +2,14 @@
 
 [Agent Skills](https://agentskills.io) for solving CTF challenges — web exploitation, binary pwn, crypto, reverse engineering, forensics, OSINT, and more. Works with any tool that supports the Agent Skills spec, including [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
 
+## For AI agents — start here
+
+If you were given only this repository link: read **[AGENTS.md](AGENTS.md)** first.
+It holds the mandatory working rules, the skill map (which `ctf-*` skill has
+which duty), the Competition Mode toggle, and the expected answer format.
+When a challenge arrives, start with the `solve-challenge` skill — it triages
+and routes to the right category skill.
+
 ## Installation
 
 ```bash
