@@ -16,7 +16,7 @@ Use this skill as a routing and execution guide for web-heavy challenges. Keep t
 
 **Python packages (all platforms):**
 ```bash
-pip install sqlmap flask-unsign requests
+pip install sqlmap flask-unsign requests httpx
 ```
 
 **Linux (apt):**
