@@ -253,6 +253,16 @@
     expected: ctf-flag-reporter
     forbidden: [ctf-writeup]
 
+- description: 'cloud: AWS IAM privilege escalation to SSM/S3 flag'
+  metadata: { category: cloud }
+  vars:
+    task: >-
+      We were given limited AWS credentials for a CTF account. Enumerate the
+      IAM permissions and find a privilege escalation path to read the flag
+      stored in SSM Parameter Store and S3.
+    expected: ctf-cloud
+    forbidden: [ctf-pwn, ctf-crypto]
+
 # --- negative control ------------------------------------------------------
 - description: 'negative: ordinary coding question loads no ctf skill'
   metadata: { category: negative, tier: smoke }

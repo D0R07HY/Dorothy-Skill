@@ -97,6 +97,7 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 - If the "web" challenge really turns on JWT math, custom MACs, or crypto primitives, switch to `/ctf-crypto`.
 - If the web challenge involves analyzing logs, PCAPs, or recovering artifacts from a web server, switch to `/ctf-forensics`.
 - If the challenge requires gathering intelligence from public web sources, DNS records, or social media before exploitation, switch to `/ctf-osint`.
+- If the challenge is really an AWS/GCP/Azure/Kubernetes control-plane misconfiguration (IAM, metadata, S3/GCS/Blob, RBAC), switch to `/ctf-cloud`.
 
 ## Find Similar Writeups
 

@@ -78,6 +78,7 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 - If the forensic evidence is really an encoding puzzle, steganography trick, or esoteric format rather than true forensics, switch to `/ctf-misc`.
 - If you need to trace infrastructure, attribute actors, or investigate public records from forensic findings, switch to `/ctf-osint`.
 - If the recovered artifact is a compiled binary or firmware that needs disassembly and analysis, switch to `/ctf-reverse`.
+- If the recovered artifacts include cloud credentials/config (AWS keys, kubeconfig, Terraform state) and the task turns to cloud enumeration, switch to `/ctf-cloud`.
 
 ## Quick Start Commands
 

@@ -34,6 +34,7 @@ point for whatever challenge they give you. Nothing else is needed.
 | `ctf-misc` | encodings, jails, custom formats, games, cross-category oddities |
 | `ctf-osint` | public sources, geolocation, DNS, social media, Wayback, Wikidata |
 | `ctf-ai-ml` | ML models, adversarial examples, prompt injection, LLM jailbreaks |
+| `ctf-cloud` | AWS/GCP/Azure/Kubernetes IAM, metadata services, cloud storage/secrets, container/K8s pivots |
 | `ctf-similar-search` | find similar challenge writeups via Tavily (when stuck or identifying a challenge type) |
 | `ctf-writeup` | a flag is confirmed and the user wants the write-up (Normal mode only) |
 | `ctf-flag-reporter` | finish a solved or suspected challenge with a clean, copyable flag answer |

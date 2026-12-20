@@ -109,6 +109,7 @@ Run them with the bundled interpreter, e.g. `ctf-tools/python/python.exe scripts
 - If the service is really a restricted shell, encoding puzzle, or sandbox language challenge, switch to `/ctf-misc`.
 - If the exploit path depends on a web endpoint, session bug, or upload primitive more than memory corruption, switch to `/ctf-web`.
 - If the vulnerability requires breaking a cryptographic primitive before exploitation, switch to `/ctf-crypto`.
+- If the service runs in a cloud/container workload and the goal is IAM/metadata/Kubernetes pivoting rather than memory corruption, switch to `/ctf-cloud`.
 
 ## Quick Start Commands
 

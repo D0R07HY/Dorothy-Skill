@@ -130,12 +130,14 @@ Determine the primary category, then invoke the matching skill.
 - `.apk`, `.wasm`, `.pyc` -> reverse
 - `.safetensors`, `.pt`, `.pth`, `.bin`, `.onnx` -> ai-ml
 - Web URL or source code with HTML/JS/PHP/templates -> web
+- `.tf`, `.tfstate`, kubeconfig, cloud credential files (`.aws/`, `gcloud/`, `.azure/`, K8s tokens) -> cloud
 - Images, audio, PDFs with no obvious content -> forensics (steganography)
 
 **By challenge description keywords:**
 - "buffer overflow", "ROP", "shellcode", "libc", "heap" -> pwn
 - "RSA", "AES", "cipher", "encrypt", "prime", "modulus", "lattice", "LWE", "GCM" -> crypto
 - "XSS", "SQL", "injection", "cookie", "JWT", "SSRF" -> web
+- "AWS", "GCP", "Azure", "Kubernetes", "IAM", "S3", "metadata", "Lambda", "EKS", "service account" -> cloud
 - "disk image", "memory dump", "packet capture", "registry", "power trace", "side-channel", "spectrogram", "audio tracks", "MKV" -> forensics
 - "find", "locate", "identify", "who", "where" -> osint
 - "obfuscated", "packed", "C2", "malware", "beacon" -> malware
@@ -155,6 +157,7 @@ Once you identify the category, **invoke the matching skill** to get specialized
 | Category | Invoke | When to Use |
 |----------|--------|-------------|
 | Web | `/ctf-web` | XSS, SQLi, SSTI, SSRF, JWT, file uploads, prototype pollution |
+| Cloud | `/ctf-cloud` | AWS/GCP/Azure IAM, metadata services, S3/GCS/Blob, Lambda, Kubernetes RBAC |
 | Pwn | `/ctf-pwn` | Buffer overflow, format string, heap, ROP, sandbox escape |
 | Crypto | `/ctf-crypto` | RSA, AES, ECC, PRNG, ZKP, classical ciphers |
 | Reverse | `/ctf-reverse` | Binary analysis, game clients, VMs, obfuscated code |
@@ -165,6 +168,10 @@ Once you identify the category, **invoke the matching skill** to get specialized
 | Misc | `/ctf-misc` | Jails, encodings, RF/SDR, esoteric languages, constraint solving |
 
 You can also invoke `/ctf-<category>` to load the full skill instructions with detailed techniques.
+
+### Parallel Sub-Agents
+
+For multi-branch or long challenges, follow [subagent-playbook.md](subagent-playbook.md): when to split work, roles, self-contained prompt templates, budgets/stop-loss, and how to merge evidence. Keep the coordinator in the main agent; never let a sub-agent write a write-up while Competition Mode is ON.
 
 ### Step 4: Pivot When Stuck
 

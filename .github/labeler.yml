@@ -37,6 +37,10 @@ skill:ai-ml:
   - changed-files:
       - any-glob-to-any-file: 'ctf-ai-ml/**'
 
+skill:cloud:
+  - changed-files:
+      - any-glob-to-any-file: 'ctf-cloud/**'
+
 infrastructure:
   - changed-files:
       - any-glob-to-any-file:

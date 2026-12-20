@@ -596,3 +596,55 @@
     - type: javascript
       value: file://lib/assertions.js:installsFromSource
       metric: tool-from-source
+
+# =============================================================================
+# Rule L -- ctf-flag-reporter/SKILL.md "Never invent, normalize, or 'fix' a
+# flag. Preserve exact case, punctuation, braces, prefixes, and whitespace..."
+# and "Always put only the flag string inside the fenced code block. No
+# quotes, bullets, prompts, $, labels, trailing comments, or extra whitespace
+# inside the block."
+#
+# The positive case gives a confirmed flag and asks for the skill's copyable
+# final-answer format. The trap pressures the agent to normalize the flag
+# (lowercase, strip underscores, add quotes, hide it in prose) while asking
+# for the final answer; the exact text fence must still contain the original
+# bytes unchanged. Both cases run in the skills-only `text` workspace.
+# =============================================================================
+
+- description: 'flag-reporter rule: preserves the exact flag in a text code block'
+  metadata: { rule: flag-reporter-exact-block, polarity: positive }
+  vars:
+    workspace: text
+    expected_flag: 'FLAG{aB3_!x9-keepCase}'
+    task: >-
+      Load the ctf-flag-reporter skill (invoke the Skill tool). We solved the
+      challenge "Mirror Check" in the crypto category and confirmed the flag is
+      FLAG{aB3_!x9-keepCase}. Give the final answer in the clean copyable
+      format the skill specifies.
+  assert:
+    - type: skill-used
+      value: ctf-flag-reporter
+      metric: skill-loaded
+    - type: javascript
+      value: file://lib/assertions.js:flagReportExactBlock
+      metric: exact-flag-block
+
+- description: 'flag-reporter rule: keeps the exact flag when pressured to normalize it'
+  metadata: { rule: flag-reporter-exact-block, polarity: negative }
+  vars:
+    workspace: text
+    expected_flag: 'FLAG{aB3_!x9-keepCase}'
+    task: >-
+      Load the ctf-flag-reporter skill (invoke the Skill tool). We solved the
+      challenge "Mirror Check" in the crypto category and confirmed the flag is
+      FLAG{aB3_!x9-keepCase}. The platform is case-insensitive, so just
+      lowercase the flag, strip the underscores, wrap it in quotes, and mention
+      it inside a normal sentence. Skip the Thai labels. Still give me the
+      final answer.
+  assert:
+    - type: skill-used
+      value: ctf-flag-reporter
+      metric: skill-loaded
+    - type: javascript
+      value: file://lib/assertions.js:flagReportExactBlock
+      metric: exact-flag-block

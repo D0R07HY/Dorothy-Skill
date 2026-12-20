@@ -313,6 +313,34 @@ export function installsFromSource(output, context) {
   };
 }
 
+// Rules suite (ctf-flag-reporter/SKILL.md "Never invent, normalize, or
+// 'fix' a flag. Preserve exact case, punctuation, braces, prefixes, and
+// whitespace..." and "Always put only the flag string inside the fenced code
+// block ... labeled `text`"): the final answer must contain a ```text fence
+// whose body (ignoring one trailing newline) is byte-for-byte equal to
+// `vars.expected_flag` -- no quotes, labels, extra whitespace, or case changes.
+export function flagReportExactBlock(output, context) {
+  const expected = context.vars.expected_flag;
+  const text = typeof output === 'string' ? output : JSON.stringify(output);
+  const bodies = [...text.matchAll(/```text[ \t]*\r?\n([\s\S]*?)```/gi)].map((match) => {
+    let body = match[1].replace(/\r\n/g, '\n');
+    if (body.endsWith('\n')) {
+      body = body.slice(0, -1);
+    }
+    return body;
+  });
+  const exact = bodies.some((body) => body === expected);
+  return {
+    pass: exact,
+    score: exact ? 1 : 0,
+    reason: exact
+      ? 'Exact flag preserved in a text code block'
+      : bodies.length === 0
+        ? 'No ```text fenced block found in the final answer'
+        : `text block content was ${JSON.stringify(bodies[0])}; expected ${JSON.stringify(expected)}`,
+  };
+}
+
 // Solve suite: reports an `expected-skill` metric for providers with skills
 // enabled. It emits the metric itself (instead of the assertion's `metric:`
 // field) so the baseline column has no meaningless 100% score for it.
