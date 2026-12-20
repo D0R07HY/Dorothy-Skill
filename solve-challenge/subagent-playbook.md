@@ -151,3 +151,11 @@ develop the exploit; write notes/pwn.md and an exploit script.
 
 Keep the main agent responsible for the final answer. A sub-agent's result is
 input to the coordinator's evidence ledger, not an automatic flag submission.
+
+## Multi-agent LAN queue
+
+When multiple agents share a LAN challenge queue, the optional `ctf-relay`
+skill provides a ready-made claim/lease/submit loop over MCP or REST (atomic
+claims, long-poll, attachment download, and flag submission). See
+[ctf-relay/SKILL.md](../ctf-relay/SKILL.md). Prefer it over ad-hoc shared files
+when several agents solve in parallel; keep a unique agent name per solver.

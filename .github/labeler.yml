@@ -41,6 +41,14 @@ skill:cloud:
   - changed-files:
       - any-glob-to-any-file: 'ctf-cloud/**'
 
+skill:relay:
+  - changed-files:
+      - any-glob-to-any-file: 'ctf-relay/**'
+
+skill:flag-alert:
+  - changed-files:
+      - any-glob-to-any-file: 'ctf-flag-alert/**'
+
 infrastructure:
   - changed-files:
       - any-glob-to-any-file:

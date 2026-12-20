@@ -100,6 +100,10 @@ Do not prefer a target website page title over a CTF platform title. Example: if
 
 Infer category from user text, platform metadata, challenge URL, filenames, or solve technique. If not available, use `unknown`; do not ask user unless it blocks solving.
 
+## When to Pivot
+
+- If the user wants the confirmed flag pushed to the Windows CTF Flag Alert desktop toast/history app, use `/ctf-flag-alert` after formatting the final answer here.
+
 ## Copyability
 
 Always put only the flag string inside the fenced code block. No quotes, bullets, prompts, `$`, labels, trailing comments, or extra whitespace inside the block.

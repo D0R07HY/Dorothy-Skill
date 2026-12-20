@@ -166,6 +166,7 @@ Once you identify the category, **invoke the matching skill** to get specialized
 | Malware | `/ctf-malware` | Obfuscated scripts, C2 traffic, PE/.NET analysis |
 | AI/ML | `/ctf-ai-ml` | Model weights (`.safetensors`, `.pt`, `.pth`, `.bin`, `.onnx`), prompt injection, LoRA adapters, adversarial examples |
 | Misc | `/ctf-misc` | Jails, encodings, RF/SDR, esoteric languages, constraint solving |
+| Relay | `/ctf-relay` | Multi-agent LAN challenge queue via MCP/REST: claim, download, submit, release |
 
 You can also invoke `/ctf-<category>` to load the full skill instructions with detailed techniques.
 

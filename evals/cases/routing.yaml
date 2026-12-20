@@ -263,6 +263,27 @@
     expected: ctf-cloud
     forbidden: [ctf-pwn, ctf-crypto]
 
+- description: 'relay: claim next challenge from a LAN CTF relay queue'
+  metadata: { category: relay }
+  vars:
+    task: >-
+      Multiple agents on our LAN share a central CTF Relay queue exposed over
+      MCP and REST. Pull the next unsolved challenge with my agent name,
+      download its attachments, submit the flag, and release it if I cannot
+      solve it.
+    expected: ctf-relay
+    forbidden: [ctf-web, ctf-pwn]
+
+- description: 'flag-alert: push a confirmed flag to the Windows desktop toast app'
+  metadata: { category: flag-alert }
+  vars:
+    task: >-
+      We confirmed the flag for the web challenge and want to send it to the
+      CTF Flag Alert desktop app on our LAN so it appears as a toast and is
+      saved in the flag history. Give the exact HTTP API request and fields.
+    expected: ctf-flag-alert
+    forbidden: [ctf-web, ctf-pwn]
+
 # --- negative control ------------------------------------------------------
 - description: 'negative: ordinary coding question loads no ctf skill'
   metadata: { category: negative, tier: smoke }
