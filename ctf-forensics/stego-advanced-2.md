@@ -358,6 +358,55 @@ while i + 4 <= len(d) and d[i] == 0xFF and d[i + 1] != 0xDA:  # stop at SOS: ent
 
 **References:** CCCTF 2026 "Good hacker lizard" (https://ummit.dev/ctf/writeups/ccctf-2026); C2PA Technical Specification 2.2, Appendix A.3.1/A.3.2/A.3.6/A.5.1 (https://spec.c2pa.org/specifications/specifications/2.2/specs/C2PA_Specification.html)
 
+### Out-of-Scope APP12 BLND and C2PA Hash Exclusions (BackdoorCTF 2026)
+
+**Pattern (Out of Scope):** A signed C2PA manifest is the entry point, not the end. One manifest stores an `org.kestrel.vault` assertion (RSA time-lock + AES-GCM blob) and the missing key material hides in an **APP12 (`FFEC`) `BLND` 1-bit bitmap** that the manifest's own `c2pa.hash.data` **exclusions** leave outside the signed byte range.
+
+- **APP11 reassembly (JPEG XT transport):** each payload is `JP` + `02 11` + a 4-byte box instance + JUMBF box bytes. Every continuation segment repeats the 8-byte `jumb` box header, so take `seg[8:]` for the first segment and `seg[8+8:]` for the rest (skip 8 bytes of payload framing, then 8 bytes of repeated `jumb` header). The result is one `c2pa` superbox containing all manifests.
+- **Signature check:** each `c2pa.signature` is a COSE_Sign1 (CBOR tag 18, ES256, detached payload = the claim CBOR). Verify with the leaf certificate from `x5chain`; it chains to the provided root PEM and carries EKU `documentSigning` (`1.3.6.1.5.5.7.3.36`). Hash every assertion JUMBF body (SHA-256) and compare with the claim's hashed-URI entries (all 15 matched here) — a valid signature says nothing about bytes excluded from the hard binding.
+- **Exclusions are the tell:** `c2pa.hash.data` lists `(offset, length)` byte ranges removed before hashing. In this file they were `[(20, 85405), (85425, 6812)]`: the JUMBF store (`20 + 85405 = 85425`) and the 6,812-byte APP12 segment (`85425 + 6812 = 92237`). Remove both ranges and recompute the hash to confirm what is "out of scope".
+- **APP12 `BLND` layout:** `"BLND"` + `u16 width` + `u16 height` + `width*height/8` bytes, 1 bit per pixel MSB-first (1 = ink). Here 160×340. XOR it against the matching `c2pa.thumbnail.claim` PNG (160×340) after undoing the thumbnail's `rotate_90_cw` with `Image.ROTATE_90` (90° CCW), then apply a 3×3 median filter to remove halftone noise; the hidden text (`SEAL TOKEN: K3Y_9F2A_7C4B`) becomes legible.
+
+```python
+import io, struct
+from PIL import Image, ImageFilter
+
+def app11_stream(data):
+    """Concatenate JPEG APP11 (FFEB) payloads into one JUMBF store."""
+    i, chunks = 2, []
+    while i + 4 <= len(data) and data[i] == 0xFF and data[i + 1] != 0xDA:
+        ln = struct.unpack(">H", data[i + 2:i + 4])[0]
+        seg = data[i + 4:i + 2 + ln]
+        if data[i + 1] == 0xEB:
+            chunks.append(seg[8:])                       # drop JP + 02 11 + instance
+        i += 2 + ln
+    return chunks[0] + b"".join(p[8:] for p in chunks[1:])  # drop repeated jumb header
+
+def blnd_xor(data, thumb_png):
+    """XOR the APP12 'BLND' bitmap with a thumbnail -> hidden-text image."""
+    bi = data.find(b"BLND") - 4
+    ln = struct.unpack(">H", data[bi + 2:bi + 4])[0]
+    body = data[bi + 4:bi + 2 + ln]
+    w, h = struct.unpack(">HH", body[4:8])
+    bits = [(b >> k) & 1 for b in body[8:] for k in range(7, -1, -1)]
+    blnd = Image.frombytes("L", (w, h), bytes(255 if b else 0 for b in bits))
+    blnd = blnd.transpose(Image.ROTATE_90)               # undo rotate_90_cw
+    th = Image.open(io.BytesIO(thumb_png)).convert("L").transpose(Image.ROTATE_90)
+    pb, pt = blnd.load(), th.load()
+    out = Image.new("L", blnd.size, 0)
+    po = out.load()
+    for y in range(h):
+        for x in range(w):
+            po[x, y] = 255 if ((pb[x, y] > 127) ^ (pt[x, y] < 128)) else 0
+    out.save("xor_token.png")
+    out.filter(ImageFilter.MedianFilter(3)).save("xor_token_median.png")
+    return out
+```
+
+**Key insight:** Read the `c2pa.hash.data` exclusion list before trusting a C2PA signature: excluded ranges are explicitly unsigned, and challenge authors put the secret there (an APP12 segment, a trailing chunk, or bytes between APPn segments). `exiftool` alone does not show the exclusion offsets or the raw APP12 bitmap — walk the JPEG markers yourself. Once the token is recovered, the RSA time-lock it feeds is covered in [rsa-attacks-2.md](../ctf-crypto/rsa-attacks-2.md#rsa-time-lock-puzzle-with-openssl-bn_mod_exp-backdoorctf-2026).
+
+**References (Out of Scope):** BackdoorCTF 2026 — Out of Scope (`evidence.jpg`, root_ca.pem; zhameer / 0xZen public writeup and solver).
+
 ---
 
 ## PDF Cross-Reference Table Covert Channel (SEC-T CTF 2017)

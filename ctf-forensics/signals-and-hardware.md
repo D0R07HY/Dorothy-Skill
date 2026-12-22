@@ -17,6 +17,7 @@
 - [Serial UART Data Decoding from WAV Audio (EasyCTF 2017)](#serial-uart-data-decoding-from-wav-audio-easyctf-2017)
 - [USB MIDI Launchpad Traffic Reconstruction (Sthack 2017)](#usb-midi-launchpad-traffic-reconstruction-sthack-2017)
 - [Tektronix Logic-Analyzer CSV Clock-Edge Extraction (35C3 2018)](#tektronix-logic-analyzer-csv-clock-edge-extraction-35c3-2018)
+- [SocketCAN Log, Stepper Audio Side-Channel, and STL Kinematics (BackdoorCTF 2026)](#socketcan-log-stepper-audio-side-channel-and-stl-kinematics-backdoorctf-2026)
 
 ---
 
@@ -717,3 +718,47 @@ with open('capture.csv') as f:
 **Key insight:** Logic-analyzer CSV is always edge-sampled. Identify the clock column by its 50%-duty cycle, then sample the data columns synchronously at every rising edge. Works for any synchronous bus (RGB, SPI, I²C clock line).
 
 **References:** 35C3 CTF 2018 — box of blink, writeup 12907
+
+---
+
+## SocketCAN Log, Stepper Audio Side-Channel, and STL Kinematics (BackdoorCTF 2026)
+
+**Pattern (Nameplate):** An archive holds `blackbox.log` (93,012 SocketCAN lines over 0.000–316.480 s), `stark_industries.dbc`, `hullcam.mkv` (1280×800 H.264 at 12 fps, 10,590 frames, stereo 48 kHz s16 FLAC audio 882.565 s), and 20 STL parts `parts/part_01..20.stl`. The DBC is a decoy and the real telemetry uses shifted CAN IDs; the audio track is a mechanical side-channel of two stepper motors driving a SCARA arm. Reconstruct the arm pose from STL kinematics, align audio to CAN time, recover motor steps from stepper whine, detect the gear swap and whether cutting actually happened, then project 3D T-bar marks to read the final suffix.
+
+- **CAN ID offset:** DBC documents `0x2A1` (s24le, 1600 steps/rev) but actual traffic is shifted +0x10:
+  - `0x2B1`: 31,649 frames at 100 Hz. Motor A = bytes 0–2 (`s24be`), Motor B = bytes 3–5 (`s24be`), byte 6 low nibble = counter, byte 7 = `sum(d[:7]) & 0xFF` checksum. In the sample, bad_ck = 0 and bad_cnt = 0.
+  - `0x2B3`: 284 transitions on `byte0 & 1` = 142 tool-down strokes.
+  - `0x2B5`: 6 transitions = 3 jobs W1 (9.00–103.11 s), W2 (109.07–184.29 s), W3 (190.24–315.28 s).
+- **Audio timing:** `audio_t - blackbox_t = +5.000 s` consistently across SEG1–3; align before comparing.
+- **STL mechanical chain:** gears modulus 1.5; motor pinions `part_06`/`part_16` Z=16; `part_10` Z=40 (Motor B → 4000 steps/rev); `part_05` Z=48 (Motor A SEG1–3 → 4800 steps/rev); `part_09` Z=52 (Motor A SEG4–6 → 5200 steps/rev); decoys `part_19` Z=44, `part_01` Z=56. 3-lobed cams: `part_14` (Motor A), `part_17` (Motor B), radius range 30–54 mm, midpoint 42.0 mm; `part_13` is a circular decoy. Racks `part_02`/`part_20`, pinions `part_11`/`part_18` (Z=20, m=2.0, pitch radius 20.0 mm). SCARA links `part_08` L1=90.0 mm, `part_15` L2=84.0 mm, home `theta2,0 = +90°`.
+- **Forward kinematics:** from cam radii `ra`, `rb`: `t1 = (ra - 42)/20`, `t2 = pi/2 + (rb - 42)/20`, `x = L1*cos(t1) + L2*cos(t1+t2)`, `y = L1*sin(t1) + L2*sin(t1+t2)`, then rotate the plane by 45°.
+- **Audio stepper recovery:** high-pass >450 Hz isolates stepper pulses, panned left (Motor A) / right (Motor B) with symmetric crosstalk `kA = kB = 0.2727` calibrated live from SEG1 vs W1. Invert/unmix the stereo matrix, match-filter against L=12 templates; SEG1–3 errors were errA <= 5 / errB <= 1. The 6th harmonic `|H6|` detects the 48T→52T gear swap after SEG3 (0.732/0.231 before, 0.026/0.532 after).
+- **Cutting contact test:** stereo correlation in 15.5–20.5 kHz is ~0.72 for SEG1–5 (324/324 strokes cut) but +0.068 for SEG6 (0/99) — SEG6 is a dry run whose text must be ignored.
+- **Per-segment messages and net displacement:**
+
+| SEG | Time (s) | Job | Gear (Motor A) | Cams | Strokes/cut | Net | Decoded lines |
+|---|---|---|---|---|---|---|---|
+| 1 | 13.8–108.5 | W1 | 48T | 0.732/0.231 | 39/39 | (+4,0) | `STARK` / `INDUSTRIES` |
+| 2 | 113.8–189.6 | W2 | 48T | 0.790/0.109 | 36/36 | (+4,0) | `HULL 07` / `PORT SIDE` |
+| 3 | 195.0–320.6 | W3 | 48T | 0.658/0.114 | 67/67 | (+2,0) | `IS_I7_7OO_` / `MUCH_7O_4SK_` / `FOR_BO7H` |
+| 4 | 328.0–498.5 | — | 52T | 0.026/0.532 | 90/90 | (+4,0) | `I_H4V3_` / `SUCC3SSFULLY_` / `PRIV47IZ3D_` / `WORLD_P34C3` |
+| 5 | 506.8–672.8 | — | 52T | 0.085/0.481 | 92/92 | (+8,0) | `ON3_7HING_YOU_` / `C4N7_74K3_4W4Y_` / `I_4M_IRON_M4N` |
+| 6 | 679.1–874.9 | — | 52T | 0.103/0.590 | 0/99 cut | (+6,0) | dry run: `I_SHOULDNT_B3_` / `4LIV3_UNL3SS_` / `I7_W4S_FOR_4_` / `R34SON` |
+
+- **3D mark (suffix):** T-bars on `part_04` (23), `part_12` (11), `part_03` (10); `part_12` mounted at `(264-x, 216-y, z+6)`, `part_03` at `(264-x, 240-y, z+6)`. Fit 12 collinear stroke groups + 3 singles = 33 bars with a pinhole camera: correct viewpoint `C1 = (139.0, 502.0, 364.0)` gives RMS 0.3420 mm and renders `K7RN`; opposite decoy `C2 = (112.0, -310.7, 364.5)` gives RMS 0.0041 mm where `04[1] == 04[18]`. `part_14` and `part_17` also carry bars as distractors.
+- **Final flag:** SEG5 message lines joined by `_` + `_K7RN` → `flag{ON3_7HING_YOU_C4N7_74K3_4W4Y_I_4M_IRON_M4N_K7RN}`.
+
+```python
+def decode_2b1(line):
+    """Parse one SocketCAN log line with id 2B1 -> (MotorA, MotorB, counter)."""
+    hexdata = line.rsplit("2B1#", 1)[1].strip().split()[0]
+    d = bytes.fromhex(hexdata)
+    assert len(d) == 8 and d[7] == sum(d[:7]) & 0xFF
+    a = int.from_bytes(d[0:3], "big", signed=True)   # Motor A s24be
+    b = int.from_bytes(d[3:6], "big", signed=True)   # Motor B s24be
+    return a, b, d[6] & 0x0F
+```
+
+**Key insight:** Multi-layer hardware challenges hide a chain: shifted CAN IDs defeat a naive DBC decode; audio is a side-channel for stepper pulse counts and cutting contact; STL geometry supplies the gear ratios, arm lengths, and camera viewpoint; and the last dry-run job is a deliberate decoy to catch players who blindly concatenate every segment. Reconstruct the physical model, align clocks, and validate each stage against known geometry before combining the final message.
+
+**References:** BackdoorCTF 2026 — Nameplate (author st4rk; archive + `solve.py`; redsubversionforce public writeup).

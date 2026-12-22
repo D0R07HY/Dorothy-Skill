@@ -18,6 +18,8 @@
   - [Flattening Ring-LWE to plain LWE](#flattening-ring-lwe-to-plain-lwe)
 - [Orthogonal Lattices: HSSP / AHSSP Style Recovery](#orthogonal-lattices-hssp--ahssp-style-recovery-zer0pts-ctf-2022)
 - [Subset Sum / Knapsack via Lattice Reduction](#subset-sum--knapsack-via-lattice-reduction-hitcon-ctf-2017-backdoorctf-2023)
+- [Hidden Number Problem from Modular Races (BackdoorCTF 2026)](#hidden-number-problem-from-modular-races-backdoorctf-2026)
+- [LWE Ternary Secret Unseal (Clearloom, BackdoorCTF 2026)](#lwe-ternary-secret-unseal-clearloom-backdoorctf-2026)
 - [Common Failure Modes](#common-failure-modes)
 - [Quick Checklist Before You Commit to Lattices](#quick-checklist-before-you-commit-to-lattices)
 
@@ -941,6 +943,65 @@ def bdd_predicate_lattice(sigs, q, bits_leaked=1):
 - **Kannan vs Bai-Galbraith vs Arora-Ge vs hybrid MITM:** Kannan embedding `[[B 0],[t lambda]]` sweep `lambda` (`1, q/4, q/2`); Bai-Galbraith tweaks `lambda` for small `q=3329` + tiny `eta`; Arora-Ge when `B < q/4` and `m >> n^d` (linearize); sparse `h<0.1n` use hybrid MITM + BKZ. See `post-quantum.md` decision tree and `estimator` (`malb/lattice-estimator`) cost model.
 - **Cross-link Coppersmith:** `hg_matrix(f_coeffs,N,X,beta,m,t) -> IntegerMatrix.from_matrix -> LLL.reduction -> sympy Poly` lives in `advanced-math.md` (beta=0.5, monic check `lc==1` else `inv_lc`, `flatter` optional dim>100). Mersenne AJPS `p=2^n-1 n=11213 w=10 6x6 s=5 X=2^{xi1 n} Y=2^{xi2 n}` and NTRU `B=[[qI 0],[H I]]` remain in main file above.
 See `post-quantum.md` for full 6x6 AJPS shifts, `flatten_mlkem` implementation, and estimator code.
+
+## Hidden Number Problem from Modular Races (BackdoorCTF 2026)
+
+**Pattern (matcha, mistki & marx):** A remote service plays 10 races. Each round sends a row of ~147 sorted integers and later locks the answer with a key derived from the submitted line. The row hides a modulus `g` (~36-38 bits) and a ratio `(q, r)` from a fixed 26-entry table: the small prefix (the `bset`) is `< g`, while the rest of the row is multiples of `g` (≥ 4g), so a suffix GCD splits the row and recovers `g`. From there each `b` in the bset constrains the hidden multiplier modulo `g`; solve the resulting HNP instance, then submit `FINISH <n> <a1/d1> ...`.
+
+- **Wire protocol:** banner `PF3 10 1320 <key0>`; round 1 sends `ROUND 1 147` + rows + `GO`. Later rounds send `LOCK n count nonce_hex ct_hex` (ChaCha20Poly1305 under `key_{n-1}`, AAD `LOCK n count`). `key_n = HKDF(SHA256, 32, key_{n-1}, salt=b"mfw when someone jokes about women: >:-(").derive(submitted_line_bytes)`. Rounds 1-5 use 147 values, rounds 6-10 use 146. After round 10 a `VAULT` message (AAD `VAULT`) holds the flag ciphertext.
+- **Row model:** `g = randrange(2^36, 2^38)`; marks `marks[0]=0`, `marks[i]=i+r*U_i` (`10 <= U_i <= 19999`) with `gcd(*marks)=1`; true differences `g*abs(marks[i]-marks[j])` for `q <= i-j <= r-q`; 17 fake values `g*(r*U+V)` (`V in [q, r-q]`), plus the `bset` (not divisible by `g`, all `< g`). A row is sorted: bset first, multiples of `g` afterwards.
+- **Suffix GCD split:** compute suffix GCDs; the point where it drops to a 32-bit-range value dividing all multiples gives `g` and the bset. Match the row length / bset count against the 26 candidate `(q, r)` ratios to pin the race parameters (`RATIOS` in the handout).
+- **HNP from bset:** with `a = 1 + r*j`, every `b` in the bset must satisfy `ceil((q*g - b)/r) <= (j*b mod g) <= floor(((r-q)*g - b)/r)`. These interval constraints on `j` are an HNP-style lattice instance modulo `g`.
+- **Lattice solver:** full-dimension lattice + BKZ-35, then coordinate reorientation and pruned enumeration; an exact OpenCL sieve fallback (`sieve16`, modular multiplication mod `g`) handles rows where reduction alone misses. Naive Kannan embedding can return the short vector for the wrong target — diagnose with an independent verifier before sending.
+- **Answer verification semantics:** `clearance = min(d, min_v dist(a*v mod d, 0))`, accept only if `clearance*r == q*d`, `gcd(a,d)=1`, and `2a <= d`.
+
+```python
+from math import gcd
+
+def split_row(row, g_max=1 << 40):
+    """Sorted race row = bset (< g) followed by multiples of g (>= 4g)."""
+    n = len(row)
+    suf = [0] * n
+    for i in range(n - 1, -1, -1):
+        suf[i] = row[i] if i == n - 1 else gcd(row[i], suf[i + 1])
+    for i in range(1, n):
+        if 1 < suf[i] < g_max:
+            return suf[i], row[:i], row[i:]
+    raise ValueError("suffix GCD never dropped into g range")
+```
+
+**Key insight:** A sorted list with one small prefix and a huge GCD prefix is a deliberate split signal. Recover the modulus first, then the hidden-number lattice instance has known modulus; verify every candidate answer numerically (`clearance*r == q*d`) instead of trusting the reduction output.
+
+**References:** BackdoorCTF 2026 — matcha, mistki & marx (`handout.zip`, `RATIOS`, HKDF salt); krauq / Fly-Tan public solver (all 10 rounds in ~998 s).
+
+## LWE Ternary Secret Unseal (Clearloom, BackdoorCTF 2026)
+
+**Pattern (Clearloom):** An attestation coordinator's verbose `attestation_verify` / `benchmark` mode returns a deterministic LWE sample (`scheme: lwe`, `n=100`, `m=130`, `q=1048583`, `e_bound=16`, matrix `A` 130×100, vector `b` 130) plus `sealed_flag` (`ct` + 16-byte tag). The secret is a length-100 ternary vector (`s_i in {-1, 0, 1}`); recovering it decrypts the seal with an HKDF+ChaCha20Poly1305 scheme whose key material is derived from the serialized secret.
+
+- **Seal format:** `struct.pack(">H", len(s)) + int8 bytes`; `HKDF(SHA256, length=44, salt=None, info=b"clearloom-attest-seal-v1").derive(serialized)`; first 32 bytes = ChaCha20Poly1305 key, last 12 bytes = nonce; AAD empty.
+- **Error-only route (131-dim):** stack `[qI_m | A]`, compute its HNF, then LLL-reduce with the target row `[b | 1]` to expose the short error vector `(e, 1)` where `e = b - A s mod q` (centered, `|e_i| <= 16`). Solve `A s = b - e mod q` by Gaussian elimination over `Z_q`; accept only if all `s_i in {-1, 0, 1}`.
+- **Primal embedding route (231-dim = n + m + 1):** build rows from the `A` coefficients and `q`-scaled identity blocks, plus a final target row containing `b`; the intended short vector encodes `(s, -e, -1)`. Public writeup used a 134-dim uSVP embedding with 33 selected samples, scale 12, `M=10`, and C++ LLL/BKZ-10.
+- **Always verify the full system:** concrete candidate `s` is valid iff every one of the 130 residuals `(b_i - (A s)_i) mod q` centered lies in `[-16, 16]` and `s` is ternary.
+- **Tooling:** Python `flint` (`fmpz_mat` with `hnf`/`lll`) is convenient. If `python-flint` is unavailable, use SageMath or `fpylll`. Do not let a reduced-but-wrong basis burn a live connection — check residuals offline first.
+
+```python
+import struct
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
+
+def unseal(secret, sealed):
+    blob = struct.pack(">H", len(secret)) + bytes(x & 0xFF for x in secret)
+    mat = HKDF(algorithm=hashes.SHA256(), length=44, salt=None,
+               info=b"clearloom-attest-seal-v1").derive(blob)
+    return ChaCha20Poly1305(mat[:32]).decrypt(
+        mat[32:44], bytes.fromhex(sealed["ct"]), None)
+```
+
+**Key insight:** For LWE with tiny errors and a ternary secret, both an error-only lattice (HNF+LLL with the `b` target) and a primal embedding work; the external attestation/SSRF bug only hands you the sample, not the key. Separating key derivation from lattice recovery lets you test candidates against the seal offline.
+
+**References:** BackdoorCTF 2026 — Clearloom (`server.py`, `validate.py`, `attest_seal.py`; zhameersheraz public uSVP embedding writeup).
+
 ## Common Failure Modes
 - **Wrong scaling:** one coordinate dominates the basis and hides the short vector.
 - **Wrong centering:** values should be mapped to `[-q/2, q/2]`, not kept in `[0, q)`.

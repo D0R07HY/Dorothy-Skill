@@ -32,6 +32,7 @@
 - [Textbook RSA Signature Blinding via Message Factoring (P.W.N. CTF 2018)](#textbook-rsa-signature-blinding-via-message-factoring-pwn-ctf-2018)
 - [Last-Byte Modulus Overwrite via strlen-1 Null Truncation (OTW Advent 2018)](#last-byte-modulus-overwrite-via-strlen-1-null-truncation-otw-advent-2018)
 - [CRC32 Collision Oracle + RSA Homomorphic Signature Forgery (BSidesSF 2019)](#crc32-collision-oracle--rsa-homomorphic-signature-forgery-bsidessf-2019)
+- [RSA Time-Lock Puzzle with OpenSSL BN_mod_exp (BackdoorCTF 2026)](#rsa-time-lock-puzzle-with-openssl-bn_mod_exp-backdoorctf-2026)
 
 See also: [rsa-attacks.md](rsa-attacks.md) for foundational RSA attacks (small e, Wiener, Fermat, Pollard, Hastad, common modulus, Manger oracle, Coppersmith).
 
@@ -1018,3 +1019,59 @@ send_priv(priv_cmd, sig=hex(t % N))              # forged signature for get-flag
 ```
 
 **Key insight:** Textbook RSA signatures are multiplicative: `sign(a) * sign(b) = sign(a*b) mod N`. If the "hash" is actually a linear/factorable function (CRC32, fold-XOR), factor the target digest into pieces small enough to fit in CRC output space, then use a CRC collision finder (`crchack`) to realise each factor as an innocuous message the oracle will sign. Multiply the signatures mod `N` to forge the privileged signature. Works for any signature scheme over a hash that is both homomorphic-friendly *and* collidable to specific targets.
+
+---
+
+## RSA Time-Lock Puzzle with OpenSSL BN_mod_exp (BackdoorCTF 2026)
+
+**Pattern (Out of Scope):** The challenge gives `N` (2048-bit semiprime), `a`, and `T` (~7×10^8) and asks for `x_T = a^(2^T) mod N`. Without `phi(N)` there is no shortcut: the only path is `T` sequential squarings. `x_T` is key material — here `key = sha256(decimal(x_T) + ":" + seal_token)` → AES-256-GCM.
+
+- Python `x = x*x % N` costs ~2.7 µs/squaring → 715M squarings ≈ 32 min.
+- OpenSSL `BN_mod_exp` with exponent `E = 2^T` runs the chain in C with Montgomery arithmetic at ~2.0 µs/squaring.
+- **Gotcha:** OpenSSL caps BIGNUMs at `2^29` bits, so `BN_set_bit(exp, T)` fails when `T >= 2^29` (e.g. 715,000,000). Split the exponent: `x_{T1+T2} = (a^(2^T1))^(2^T2)`. With `T1 = 400,000,000` and `T2 = 315,000,000`, each `BN_set_bit` fits and the total is ≈ 1449 s (~24 min).
+
+```python
+import ctypes, ctypes.util, time
+
+def load_crypto():
+    for name in (ctypes.util.find_library("crypto"), "libcrypto-3-x64.dll",
+                 "libcrypto-3.dll", "libcrypto.so.3", "libcrypto.dylib"):
+        if not name:
+            continue
+        try:
+            return ctypes.CDLL(name)
+        except OSError:
+            pass
+    raise RuntimeError("libcrypto not found")
+
+def time_lock(a, N, T, chunk=400_000_000):
+    lib = load_crypto(); vp = ctypes.c_void_p
+    lib.BN_new.restype = vp
+    lib.BN_bin2bn.argtypes = [ctypes.c_char_p, ctypes.c_int, vp]; lib.BN_bin2bn.restype = vp
+    lib.BN_set_bit.argtypes = [vp, ctypes.c_int]; lib.BN_set_bit.restype = ctypes.c_int
+    lib.BN_mod_exp.argtypes = [vp, vp, vp, vp, vp]; lib.BN_mod_exp.restype = ctypes.c_int
+    lib.BN_bn2bin.argtypes = [vp, ctypes.c_char_p]; lib.BN_bn2bin.restype = ctypes.c_int
+    lib.BN_num_bits.argtypes = [vp]; lib.BN_num_bits.restype = ctypes.c_int
+    lib.BN_CTX_new.restype = vp
+    nb = N.to_bytes((N.bit_length() + 7) // 8, "big")
+    ab = a.to_bytes((a.bit_length() + 7) // 8, "big")
+    mod = lib.BN_bin2bn(nb, len(nb), None)
+    cur = lib.BN_bin2bn(ab, len(ab), None)
+    ctx = lib.BN_CTX_new()
+    while T > 0:
+        steps = min(chunk, T); T -= steps
+        exp = lib.BN_new()
+        assert lib.BN_set_bit(exp, steps) == 1       # exponent 2^steps
+        res = lib.BN_new(); t0 = time.time()
+        assert lib.BN_mod_exp(res, cur, exp, mod, ctx) == 1
+        print(f"chunk 2^{steps}: {time.time() - t0:.1f}s", flush=True)
+        cur = res
+    nbits = lib.BN_num_bits(cur)
+    buf = ctypes.create_string_buffer((nbits + 7) // 8)
+    lib.BN_bn2bin(cur, buf)
+    return int.from_bytes(buf.raw, "big")
+```
+
+**Key insight:** The time-lock is infeasible for an interactive server but fine as an offline CTF step (~24 min). Chunk `T` to fit OpenSSL's 2^29-bit BIGNUM cap, cache the result (`xT.txt`), and sanity-check the decimal length (a 2048-bit `N` gives a ~617-digit `x_T`). The seal token often comes from metadata excluded from a signature — see [stego-advanced-2.md](../ctf-forensics/stego-advanced-2.md#c2pa-jumbf-manifests-and-hidden-appn-segments).
+
+**References:** BackdoorCTF 2026 — Out of Scope (`org.kestrel.vault`, `T=715000000`; zhameer / 0xZen public writeup); R. L. Rivest, A. Shamir, D. A. Wagner, "Time-Lock Puzzles and Timed-Release Crypto" (1996).

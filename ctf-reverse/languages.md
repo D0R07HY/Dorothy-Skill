@@ -343,6 +343,48 @@ file extracted/* | grep "PE32+"
 
 **Key insight:** UEFI binaries are PE32+ executables. Extract the firmware with `7z`, identify PE files with `file`, and load them in Ghidra/IDA. Bootkits replace the boot loader, so focus on DXE drivers and boot services protocols for the challenge logic.
 
+### Runtime-Decrypted Sections and Canvas VM (BackdoorCTF 2026)
+
+**Pattern (Understand The Flow):** `dist.zip` contains a README and `BOOTX64.EFI`, a 17,920-byte PE32+ EFI application (subsystem 10, image base `0x3b6eb0000`, entry RVA `0x1dc0`, empty import directory). Sections: `.text` (RVA `0x1000`, 0x1a00), encrypted `sysconf` (`0x3000`, 0x360), `appinit` (`0x4000`, 0x9b0), `corelib` (`0x5000`, 0x4b0), and `appmeta` (`0x8000`, 0x5c0). The last `0x5b0` bytes of `appmeta` (1,456 = 91×16) are the initial canvas; the three encrypted sections are decrypted at runtime into a small VM.
+
+- **Traversal order from the README:** "row by row left to right, column by column down to up, and then a spiral inward with the clock from the start" = three passes over 1,456 cells (row-major, column bottom-up, clockwise spiral inward) → 4,368 steps.
+- **Record format:** a base64 stream of little-endian `<BHH` headers `(op, cell, len)` followed by `len` stencil bytes encoding `(k, b)` pairs. Record `i` is applied to `cell = path[i]`.
+- **Per-record VM transform:**
+  1. `canvas[cell] ^= (up + down + left + right) & 0xff` using the 4 orthogonal neighbours, out-of-bounds = 0.
+  2. If `op & 1`: `canvas[cell] ^= i & 0xff`.
+  3. For each `(k, b)` in the stencil: `canvas[(cell + k) % 1456] ^= b`.
+- **Banner oracle:** render the 91×16 canvas with a 5×7 font; the correct traversal yields 100% printable ASCII and decodes to `FLAG{CANVAS}`, while wrong orders/permutations score ~0.367 printable. Use printable ratio as a free verifier when reverse-engineering the traversal.
+- **Practical shortcut:** dump/decrypt the VM records statically if possible, but if only the semantics and layout are recovered, synthesize a record stream from the target 5×7 glyph layout and replay it to confirm the VM transform. The reference solver reconstructs records from the recovered layout rather than dumping the runtime-encrypted stream bit-for-bit.
+
+```python
+W, H = 91, 16
+N = W * H
+
+def neighbor_sum(buf, cell):
+    x, y = cell % W, cell // W
+    total = 0
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        nx, ny = x + dx, y + dy
+        if 0 <= nx < W and 0 <= ny < H:
+            total += buf[ny * W + nx]
+    return total & 0xFF
+
+def replay(records, path, init):
+    buf = bytearray(init)
+    for i, (op, _hdr_cell, stencil) in enumerate(records):
+        cell = path[i]
+        buf[cell] ^= neighbor_sum(buf, cell)
+        if op & 1:
+            buf[cell] ^= i & 0xFF
+        for k, b in stencil:
+            buf[(cell + k) % N] ^= b
+    return bytes(buf)
+```
+
+**Key insight:** PE32+ subsystem 10 plus empty imports means UEFI application, not a Windows driver; encrypted sections with tiny decrypted stubs point to a loader/VM. README's natural-language traversal description is the spec: extract the order, confirm with a cheap printable-ratio oracle, and let the VM's cell XOR rules do the rest.
+
+**References:** BackdoorCTF 2026 — Understand The Flow (author Ezra; zhameersheraz replay, jpalgo grid walk).
+
 ---
 
 ## Transpilation to C

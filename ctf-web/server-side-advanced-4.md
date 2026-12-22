@@ -20,6 +20,7 @@
 - [AMQP/TLS Interception via sslsplit + arpspoof (TAMUctf 2019)](#amqptls-interception-via-sslsplit--arpspoof-tamuctf-2019)
 - [CairoSVG XXE via Oversized width= (BSidesSF 2019)](#cairosvg-xxe-via-oversized-width-bsidessf-2019)
 - [Bazaar (.bzr) Repository Reconstruction via bzr check Loop (STEM CTF 2019)](#bazaar-bzr-repository-reconstruction-via-bzr-check-loop-stem-ctf-2019)
+- [Operator Route Bypass and Backslash SSRF to Internal Coordinator (BackdoorCTF 2026)](#operator-route-bypass-and-backslash-ssrf-to-internal-coordinator-backdoorctf-2026)
 
 See also: [server-side-advanced.md](server-side-advanced.md) for Part 1 (ExifTool DjVu, Go rune/byte, ZIP symlink, path traversal bypasses, Nginx alias, Unicode homoglyph, Ruby Regexp.escape, /dev/fd, Flask/Werkzeug debug, XXE DTD filter bypass, %2f bypass). See also: [server-side-advanced-2.md](server-side-advanced-2.md) for Part 2. See also: [server-side-advanced-3.md](server-side-advanced-3.md) for Part 3.
 
@@ -478,3 +479,24 @@ for R in $(bzr log --line | awk '{print $1}'); do bzr diff -r$((R-1))..$R; done
 **Key insight:** Exposed `.bzr/` (or `.git/`, `.hg/`, `.svn/`) directories leak full commit history; bzr is particularly friendly because it tolerates partial repos and reports the missing path verbatim, so a wget-in-a-loop solver finishes the job. Always diff revisions, not just `HEAD` — flags, wallet keys, and decryption keys are often *removed* in a later commit but still recoverable. Once the tree is reconstructed you can chain with challenges like STEM CTF "Medium is overrated", where revision N stores a base64 ciphertext and revision M stores the AES-ECB key.
 
 **References:** STEM CTF Cyber Challenge 2019 — My First Blog & Medium is overrated, writeups 13380 and 13379
+
+---
+
+## Operator Route Bypass and Backslash SSRF to Internal Coordinator (BackdoorCTF 2026)
+
+**Pattern (Clearloom):** An edge proxy authenticates `/api/v2/operator/...` paths by literal prefix, while the Flask app behind it percent-decodes the path. A request to `POST /api/v2/operator%2fattestations%2fimport` passes the edge rule (it sees no literal `/api/v2/operator/` prefix) and reaches the Flask route `operator/attestations/import` as an operator. The import endpoint validates an attestation URL with `urlparse(url).hostname` against three allowlisted hosts, then passes the *raw* URL to `requests.post()`. Sending
+
+```text
+http://coord:8002\@registry.clearloom-attest.example/../reconcile
+```
+
+makes `urlparse.hostname` return the allowlisted `registry.clearloom-attest.example` (the `\` is not a separator to `urlparse`, so `coord:8002\` is parsed as userinfo), while `requests`/urllib3 normalizes `\` to `/` and resolves `/../`, turning the request into `POST http://coord:8002/reconcile` against the internal coordinator service.
+
+- **Route bypass details:** request `POST /api/v2/operator%2fattestations%2fimport`; Flask decodes `%2f` before routing, so the operator-auth decorator and route see the decoded path, while the edge's literal rule misses it.
+- **SSRF details:** `validate.py` checks `urlparse(url).hostname in {"registry.clearloom-attest.example", ...}` and passes the unmodified URL to `requests.post`. The backslash before `@` is the key: `urlparse("http://coord:8002\\@registry...")` treats `coord:8002\` as userinfo and the allowlisted host as hostname; urllib3's URL normalization converts `\` to `/` and collapses the path traversal.
+- **Internal coordinator recon:** `supported_modes` with verbose enabled reveals `{"mode": "attestation_verify", "subject": "benchmark"}`. Sending that body to the internal `/reconcile` (or equivalent) returns a deterministic benchmark bundle: decoded JSON includes `scheme: lwe`, `n=100`, `m=130`, `q=1048583`, `e_bound=16`, `A` (130×100), `b` (130), and `sealed_flag` (`ct` 72 hex chars, `tag` 32 hex chars). Read sibling URL-parsing tricks in [URL parse_url() @ Symbol Bypass](server-side-advanced-2.md#url-parse_url--symbol-bypass-ekoparty-ctf-2016) and [SSRF via parse_url/curl URL Parsing Discrepancy](server-side-advanced-2.md#ssrf-via-parse_urlcurl-url-parsing-discrepancy-33c3-ctf-2016).
+- **Ignore decoys:** fields like `_audit.benchmark_ref` and a continuation token are noise; the real output is the LWE bundle. Recovering the ternary secret and unsealing is the crypto half — see [LWE Ternary Secret Unseal](../ctf-crypto/lattice-and-lwe.md#lwe-ternary-secret-unseal-clearloom-backdoorctf-2026).
+
+**Key insight:** When a reverse proxy enforces path-based auth, test percent-encoded slashes (`%2f`) and mixed-case encodings: the proxy sees the raw path while the framework decodes it. For SSRF allowlist bypasses, remember that Python's `urlparse` and `requests`/urllib3 disagree on backslashes and dot segments; a `\@` or `@` userinfo trick plus `/../` can keep `urlparse.hostname` on the allowlist while the HTTP client connects to an internal host:port. Always verify the exact library versions' normalization before firing.
+
+**References:** BackdoorCTF 2026 — Clearloom (author s1nn3r; `server.py`, `validate.py`).
