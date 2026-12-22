@@ -1,0 +1,4 @@
+interface:
+  display_name: "MemSkill Memory"
+  short_description: "Build and evolve structured agent memories"
+  default_prompt: "Use $memskill-memory to extract and refine durable memories from this conversation."

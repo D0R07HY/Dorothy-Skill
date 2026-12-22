@@ -47,6 +47,7 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 - [model-attacks.md](model-attacks.md) - Model weight perturbation negation, model inversion via gradient descent, neural network encoder collision, LoRA adapter weight merging, model extraction via query API, membership inference attack
 - [adversarial-ml.md](adversarial-ml.md) - Adversarial example generation (FGSM, PGD, C&W), adversarial patch generation, evasion attacks on ML classifiers, data poisoning, backdoor detection in neural networks
 - [llm-attacks.md](llm-attacks.md) - Prompt injection (direct/indirect), LLM jailbreaking, token smuggling, context window manipulation, tool use exploitation
+- [llm-redteam-playbooks.md](llm-redteam-playbooks.md) - LLM/AI red-team playbooks: prompt-injection taxonomy, system prompt leakage, indirect/RAG poisoning, agent and MCP tool abuse, jailbreak/guardrail evaluation, classical ML extraction/poisoning, and garak/PyRIT/Promptfoo workflows
 
 ---
 

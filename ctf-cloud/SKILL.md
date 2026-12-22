@@ -271,3 +271,4 @@ python3 enumerate-iam/enumerate-iam.py --access-key <key> --secret-key <secret>
 ## Additional Resources
 
 - [cloud.md](cloud.md) - Detailed cloud exploitation playbook: AWS IAM/PassRole/STS/S3/SSM/Secrets Manager, GCP metadata/impersonation/GCS/Secret Manager, Azure managed identity/ARM/Key Vault/App Service, Kubernetes RBAC escalation and container escape, metadata service commands, serverless/CI credential pivots, and flag verification checklist.
+- [cloud-offense-playbooks.md](cloud-offense-playbooks.md) - Cloud/identity offense playbooks: credential discovery, AWS enumeration and privesc edges, GCP/Azure/Entra/M365 attacks, Kubernetes kubelet/etcd/container escape, AD/ADCS/BloodHound/Okta tradecraft, and validation/containment
