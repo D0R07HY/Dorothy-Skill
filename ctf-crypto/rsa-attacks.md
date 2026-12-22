@@ -133,6 +133,8 @@ m = pow(c, d, n)
 
 **When to use:** Very large `e` (close to `n`) often indicates small `d`. Also try `owiener` Python package: `pip install owiener`.
 
+**Triage tell (DeltaLabs 2026 — Reversal Technique):** `n`, `e`, `c` all the same bit length (~1023 bits) with `e < n` but close → run Wiener before anything else. No sympy needed: a 10-line continued-fraction loop with `math.isqrt` for the discriminant check is enough (`d = 1824203` for a 1023-bit modulus).
+
 ---
 
 ## Boneh-Durfee Attack (Small Private Exponent beyond Wiener, d < N^0.292)

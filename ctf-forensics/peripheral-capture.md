@@ -104,6 +104,19 @@ Then render with SVG (Python) — filter on pen-down state (button=2), accumulat
 
 **Difference from keyboard HID:** Mouse HID uses relative movements (accumulated), keyboard uses keycodes (direct). Mouse drawing requires rendering; keyboard requires keymap lookup.
 
+**Variant — CSV delta trail (DeltaLabs 2026 `delta-doodle`):** when the capture is already a table
+(`time_ms,dx,dy,pen_down`), accumulate in a loop and draw only segments where `pen_down == 1`;
+try flipping the x axis (the device may log a mirrored trail — `ImageOps.mirror` made `tjctf{sum_the_deltas}` readable):
+
+```python
+import csv
+x = y = 0.0
+pts = []
+for r in csv.DictReader(open('trackpad_deltas.csv')):
+    x += float(r['dx']); y += float(r['dy'])
+    pts.append((x, y, int(r['pen_down'])))
+```
+
 ---
 
 ## USB HID Keyboard Capture Decoding (EKOPARTY CTF 2016)

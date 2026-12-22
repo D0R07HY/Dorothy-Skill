@@ -17,6 +17,7 @@ Programmatic interaction with CTFd-based CTF platforms via REST API. Eliminates 
 - [Full Competition Workflow](#full-competition-workflow)
 - [Python CTFd Client](#python-ctfd-client)
 - [Troubleshooting](#troubleshooting)
+- [Non-CTFd Custom Lab API (DeltaLabs 2026)](#non-ctfd-custom-lab-api-deltalabs-2026)
 
 ---
 
@@ -463,3 +464,52 @@ if __name__ == '__main__':
 | Empty challenge list | CTF hasn't started | Check CTF start time in notifications or config |
 | `nonce` missing | Login page changed or anti-bot | Try API token auth instead of session login |
 | Connection info not in API | Some CTFs use dynamic instances | Check for challenge-specific instance API or Docker endpoints |
+
+---
+
+## Non-CTFd Custom Lab API (DeltaLabs 2026)
+
+Not every platform is CTFd. **DeltaLabs** (`lab.deltactf.site`) is a React/Vite SPA + nginx with
+its own JSON API. The flow that worked:
+
+1. **Fingerprint**: HTML title/meta (not CTFd), bundle at `/assets/index-*.js` — download it and grep
+   for endpoint strings: `grep -oE '"/[a-zA-Z0-9_/{}.-]+"' index-*.js | sort -u | grep -iE 'auth|course|question|submit'`.
+2. **Prefix is `/api`**: `POST /auth/login` → 404, `POST /api/auth/login` → 200. Check the bundle for where
+   the axios instance's base path comes from before guessing.
+3. **Auth**: `POST /api/auth/login` JSON `{username, password}` → 200 sets a session cookie (use a CookieJar).
+4. **Catalog**:
+   - `GET /api/courses` → `{courses:[{id, slug, title, category_name, question_count, solvedCount, ...}]}` (394 entries)
+   - `GET /api/courses/{id}` → `{course:{...}, lessons:[], questions:[{id, kind:"flag", solved, solverCount, ...}]}`
+   - `GET /api/questions/{id}` → `{question:{description, attachments:[{name,url:"/uploads/..."}], solved, solvedAt}}`
+   - course descriptions embed a `[[challenge:ID]]` marker that points at the question id
+5. **Submit**: `POST /api/questions/{id}/submit` JSON `{answer: "FLAG{...}"}` →
+   `{correct: true, message: "Correct! +20 points"}`. Wrong answers return `{correct:false, message:"Incorrect — keep digging."}`.
+6. **Rate limit**: rapid wrong submissions return **HTTP 429** — sleep ~2.5s between guesses.
+7. **Mapping artifacts → questions**: match attachment `name` from `/api/questions/{id}` against local files
+   (e.g. `public.txt` → the RSA question, `challenge.png` → the cat/ZZZ question) before submitting —
+   it avoids sending a correct flag to the wrong question id.
+
+```python
+import json, urllib.request, http.cookiejar
+
+cj = http.cookiejar.CookieJar()
+op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+
+def call(path, obj=None):
+    data = json.dumps(obj).encode() if obj is not None else None
+    req = urllib.request.Request('https://lab.deltactf.site' + path, data=data,
+        headers={'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0',
+                 'Origin': 'https://lab.deltactf.site'})
+    try:
+        r = op.open(req, timeout=15); return r.status, r.read().decode()
+    except Exception as e:
+        return getattr(e, 'code', 'ERR'), ''
+
+call('/api/auth/login', {'username': '...', 'password': '...'})
+st, body = call('/api/questions/259/submit', {'answer': 'DELTA{...}'})
+print(st, body)        # 200 {"correct":true,"message":"Correct! +20 points"}
+```
+
+**Key insight:** when a lab has no CTFd fingerprint, read the JS bundle for endpoint strings,
+try the `/api` prefix, and verify guesses by submitting — the response `correct` field is the oracle.
+Never write account credentials into writeups or notes.

@@ -23,6 +23,7 @@ Techniques specific to hiding data in image formats (JPEG, PNG, BMP, GIF). For n
 - [ImageMagick +append Puzzle Stitching + gaps Solver (X-MAS CTF 2018)](#imagemagick-append-puzzle-stitching--gaps-solver-x-mas-ctf-2018)
 - [Steghide Passphrase in JPEG Header Metadata (Saudi/Oman CTF 2019)](#steghide-passphrase-in-jpeg-header-metadata-saudioman-ctf-2019)
 - [Corrupted PNG Magic and Lowercase Chunk Repair (Pragyan CTF 2019)](#corrupted-png-magic-and-lowercase-chunk-repair-pragyan-ctf-2019)
+- [Combined-Channel LSB Bitstream over Flattened RGB (DeltaLabs 2026)](#combined-channel-lsb-bitstream-over-flattened-rgb-deltalabs-2026)
 
 ---
 
@@ -689,3 +690,35 @@ exiftool fixed.png | grep -Ei 'artist|comment|desc'
 **Key insight:** PNG has two orthogonal parseability gates: the 8-byte signature and the case of each chunk name (first letter uppercase = critical). Fix both before concluding the file is empty. `pngcheck -v` flags exactly which byte/chunk is wrong. Once readable, treat EXIF `Artist`, `Description`, and `tEXt`/`iTXt` chunks as prime hiding spots.
 
 **References:** Pragyan CTF 2019 — Magic PNGs, writeup 13833
+
+---
+
+## Combined-Channel LSB Bitstream over Flattened RGB (DeltaLabs 2026)
+
+**Pattern:** a normal-looking PNG/JPG/PNG cat pic with clean chunks (only IHDR/IDAT/IEND, no metadata, nothing after IEND).
+The flag is hidden in the **LSB of every color byte treated as one long stream** — RGB interleaved, row-major —
+NOT as separate channel bitstreams. Per-channel extraction finds nothing; scanning R, G, B, alpha separately misses it.
+
+```python
+from PIL import Image
+import numpy as np, re
+
+a = np.array(Image.open('challenge.png').convert('RGB'))
+bits = (a.flatten() & 1)                     # flatten = row-major R,G,B,R,G,B,...
+bs = bits[:len(bits) // 8 * 8].reshape(-1, 8)
+vals = bs.dot(1 << np.arange(7, -1, -1))     # MSB-first per byte
+s = bytes(v for v in vals if 32 <= v < 127).decode()
+print(re.search(r'DELTA\{[^}]*\}', s).group())
+```
+
+**Try before giving up on LSB:**
+- bit from the **flattened** stream (all channels interleaved) — this is what catches "combination" LSB
+- both **MSB-first** and **LSB-first** bit orders (`bs[:, ::-1]`)
+- bit positions 0..2, and starting offsets 0..7 (in case of a header)
+- per-channel scans (R only, G only…) only after the combined one fails
+
+**Key insight:** "clean metadata + looks normal" still points to pixel LSB — just not the single-channel kind.
+The tell is when `zsteg`/channel-by-channel gives nothing but the image is lossless (PNG); flatten the pixel array and read it as bytes.
+
+**References:** DeltaLabs 2026 — ZZZ (`DELTA{zsteg_1s_d3f1n1t3ly_v3ry_fun}`)
+

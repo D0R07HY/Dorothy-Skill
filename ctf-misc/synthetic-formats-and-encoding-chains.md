@@ -8,6 +8,8 @@ Techniques for challenges that invent a file format or wrap the flag in several 
 - [Wayback Machine Raw Snapshot for Decoy Pastes](#wayback-machine-raw-snapshot-for-decoy-pastes)
 - [Custom Binary Archive Format (NCBF)](#custom-binary-archive-format-ncbf)
 - [Decoy Flags and Instruction Injection in Archives](#decoy-flags-and-instruction-injection-in-archives)
+- [Outlier Line Length Among Decoy Flags (DeltaLabs 2026)](#outlier-line-length-among-decoy-flags-deltalabs-2026)
+- [Coordinate Point List Rendered as 5×7 Glyph Text (DeltaLabs 2026)](#coordinate-point-list-rendered-as-57-glyph-text-deltalabs-2026)
 
 ---
 
@@ -170,3 +172,58 @@ flag = "".join(frags[i] for i in sorted(frags))
 **Fragment payload layout:** `frag_no (1) | total (1) | content_len (2, BE) | content (N)`.
 
 **Takeaway:** a challenge that provides a spec is testing *willingness to validate*, not the crypto. The decoys are only effective if you skip the CRC / flags check.
+
+---
+
+## Outlier Line Length Among Decoy Flags (DeltaLabs 2026)
+
+**Pattern:** a text file with hundreds or thousands of lines, every one shaped like `DELTA{...}` —
+most are random junk with symbols/emoji mixed in; exactly one is the real flag.
+
+```python
+import collections, re
+lines = open('flag_seeking.txt', encoding='utf-8').read().splitlines()
+print(collections.Counter(len(l) for l in lines).most_common())
+# [(39, 999), (51, 1)]  <- the 51-char line is the real flag
+print([l for l in lines if len(l) != 39])
+print([l for l in lines if re.fullmatch(r'[A-Za-z0-9_]+', l[6:-1])])  # clean charset filter
+```
+
+**Key insight:** don't read 1000 lines by eye. Profile first: line-length histogram, charset
+(`[A-Za-z0-9_]` only), entropy. Generated decoys are usually uniform-length and full of random symbols;
+the planted flag breaks both. Combine both filters to be sure.
+
+**References:** DeltaLabs 2026 — Find The Flag
+
+---
+
+## Coordinate Point List Rendered as 5×7 Glyph Text (DeltaLabs 2026)
+
+**Pattern:** a `P = [(x, y), ...]` point list plus a condition like
+`min((x - P.x)^2 + (y - P.y)^2) < 0.09` — the points are pixels of a tiny bitmap font.
+Render them on a grid, split into glyphs by x-gaps, read the letters.
+
+```python
+import ast, re
+pts = ast.literal_eval(re.search(r'P = (\[.*\])', open('straightforward.txt').read()).group(1))
+S = set(pts)
+xs = sorted({x for x, y in pts})
+runs, start, prev = [], xs[0], xs[0]
+for x in xs[1:]:
+    if x - prev > 1: runs.append((start, prev)); start = x
+    prev = x
+runs.append((start, prev))
+for a, b in runs:                                  # each glyph
+    print('-- glyph', a, b)
+    for y in range(max(y for _, y in pts), -1, -1):  # y-high is top in a plot
+        print(''.join('#' if (x, y) in S else '.' for x in range(a, b + 1)))
+```
+
+This rendered `S I X _ S E V E N` (9 glyphs, 5×7). The challenge then asked for
+`DELTA{md5{...}}`, so the visible word is only an intermediate — feed it into whatever
+the prompt specifies (md5 / hash / next layer).
+
+**Key insight:** a "minimum distance < r²" formula is just a classification rule for
+plotting the point cloud; the data is drawn text, not math.
+
+**References:** DeltaLabs 2026 — Straightforward

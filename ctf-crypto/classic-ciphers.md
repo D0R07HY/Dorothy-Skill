@@ -25,6 +25,7 @@
 - [16-Byte XOR Block Cipher Structural Reversal (h4ckc0n 2018)](#16-byte-xor-block-cipher-structural-reversal-h4ckc0n-2018)
 - [Flag Semaphore Photo Decoding (DefCamp CTF 2018)](#flag-semaphore-photo-decoding-defcamp-ctf-2018)
 - [Two-Byte Nibble Reassembly with Random Padding (Trend Micro 2018)](#two-byte-nibble-reassembly-with-random-padding-trend-micro-2018)
+- [Matrix Cipher over Small Prime Field with Power Map (DeltaLabs 2026)](#matrix-cipher-over-small-prime-field-with-power-map-deltalabs-2026)
 
 ---
 
@@ -650,3 +651,53 @@ def decode(src):
 **Key insight:** Random padding in the *high* nibble can be ignored entirely — only the low nibbles carry signal. Spot the pattern when the encoded length is exactly 2x the plaintext length and histograms show uniform high-nibble distribution.
 
 **References:** Trend Micro CTF 2018 — J1, writeup 12874
+
+---
+
+## Matrix Cipher over Small Prime Field with Power Map (DeltaLabs 2026)
+
+**Pattern:** source gives small prime `p` (e.g. 101), a matrix `M` (e.g. 2×2), and exponent `e`.
+Encrypt takes plaintext bytes in pairs `(a,b)` and outputs `(a,b)·M mod p`, each coordinate raised to `e` mod p.
+Ciphertext is just a flat list of ints in `0..p-1`.
+
+**Triage tells:**
+- ciphertext values all `< p` (small field!) and come in pairs
+- plaintext is ASCII but bytes can exceed `p` → encryption **folds mod p** (e.g. `'{'`=123 → 22, `'m'`=109 → 8, `'y'`=121 → 20)
+- `gcd(e, p-1) = 1` → the power map is a permutation of `F_p`, invertible with `d = pow(e, -1, p-1)`
+
+```python
+p = 101
+e = 3
+M = [[2, 3], [5, 7]]          # c = (a,b)·M  ->  c1 = a*M00 + b*M10, c2 = a*M01 + b*M11
+ct = [...]                     # flat int list from ciphertext.txt
+
+# 1) inverse exponent: d = e^-1 mod (p-1)   (valid iff gcd(e, p-1) == 1)
+d = pow(e, -1, p - 1)         # 67 for p=101, e=3  (3*67 = 201 ≡ 1 mod 100)
+
+# 2) inverse matrix mod p, row-vector convention:  (v·M)·M^-1 = v
+det = (M[0][0] * M[1][1] - M[0][1] * M[1][0]) % p
+det_inv = pow(det, -1, p)
+invM = [[M[1][1] * det_inv % p, -M[0][1] * det_inv % p],
+        [-M[1][0] * det_inv % p, M[0][0] * det_inv % p]]
+# for M=[[2,3],[5,7]]: det=-1 ≡ 100, invM = [[94,3],[5,99]]
+
+out = []
+for i in range(0, len(ct), 2):
+    x1 = pow(ct[i],     d, p)          # undo the power map first
+    x2 = pow(ct[i + 1], d, p)
+    out += [(invM[0][0] * x1 + invM[1][0] * x2) % p,
+            (invM[0][1] * x1 + invM[1][1] * x2) % p]
+
+# 3) un-fold bytes that wrapped mod p: values < p-32 are ASCII + 101 (or just pick printable)
+pt = ''.join(chr(v if v >= 32 else v + p) for v in out)
+print(pt)
+# sanity check: re-encrypt and require enc(pt.encode()) == ct
+```
+
+**Gotchas:**
+- `c1 = a*M[0][0] + b*M[1][0]` is `(a,b)·M` (row vector) — transpose the inverse if you get `M·v` noise
+- pad byte `(0)` for odd-length plaintext affects the last pair only
+- always re-encrypt the recovered plaintext and compare to `ct` — it catches both wrong inverse and wrong fold mapping (e.g. `'\x08'` is really `'m'` = 109−101)
+
+**References:** DeltaLabs 2026 — Domain Expansion (`(v·M)^3 mod 101`)
+

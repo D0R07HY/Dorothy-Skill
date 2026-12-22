@@ -30,7 +30,7 @@ One-line attack summaries that support [`SKILL.md`](SKILL.md): RSA, elliptic cur
 
 - **Small e with small message:** Take eth root
 - **Common modulus:** Extended GCD attack
-- **Wiener's attack:** Small d
+- **Wiener's attack:** Small d (e close to n, same bit length → try first; pure-Python CF works)
 - **Fermat factorization:** p and q close together
 - **Pollard's p-1:** Smooth p-1
 - **Hastad's broadcast:** Same message, multiple e=3 encryptions

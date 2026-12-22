@@ -18,6 +18,7 @@ See also: [stego-advanced.md](stego-advanced.md) for audio steganography (FFT fr
 - [ANSI Escape Code Steganography in Network Capture (Square CTF 2017)](#ansi-escape-code-steganography-in-network-capture-square-ctf-2017)
 - [Pixel-Wise ECB Deduplication for Image Recovery (BackdoorCTF 2017)](#pixel-wise-ecb-deduplication-for-image-recovery-backdoorctf-2017)
 - [Multi-Color QR Code Binary Mapping Brute Force (STEM CTF 2019)](#multi-color-qr-code-binary-mapping-brute-force-stem-ctf-2019)
+- [Glitch Text Overlay with Periodic Tiles (DeltaLabs 2026 — lead)](#glitch-text-overlay-with-periodic-tiles-deltalabs-2026--lead)
 
 ---
 
@@ -625,3 +626,42 @@ for bits in product([0, 1], repeat=len(palette)):
 **Key insight:** QR codes are strictly binary — any multi-color image that "looks like" a QR is hiding a 2^N coloring. Because QR has heavy Reed-Solomon error correction, multiple partitions can decode (each carries a different message in the same physical grid). Always try all 2^N mappings; with N<=8 the brute force is negligible and `zbarimg` filters the valid ones automatically.
 
 **References:** STEM CTF: Cyber Challenge 2019 — QvR Code, writeup 13375
+
+---
+
+## Glitch Text Overlay with Periodic Tiles (DeltaLabs 2026 — lead)
+
+**Pattern (still unsolved, recorded as a lead):** a "glitched" rainbow image (e.g. `glitch.png`, 471×150)
+where the background is vertical hue stripes (`palette index == x mod 50`) and a text band sits on top.
+The text layer was drawn **repeated every 48 px** and each copy is glitch-shifted; the task expects `tjctf{...}`.
+
+What worked to isolate the text layer:
+1. Background is constant down each column → per-column **mode color** is the background.
+2. Text pixels deviate from the mode → deviation mask = `abs(pixel - mode) > threshold`.
+3. Autocorrelation of the column-wise mask sum showed a clear period: **48 px** (`corr 0.87 at lag 48`).
+4. Fold tiles (`mask[:, 51+48k : 51+48(k+1)]` summed) shows the glyphs, but copies differ under the glitch.
+
+```python
+from PIL import Image
+import numpy as np
+from collections import Counter
+
+a = np.array(Image.open('glitch.png').convert('RGB'))
+band = a[60:82]
+mode = np.zeros((band.shape[1], 3), int)
+for x in range(band.shape[1]):
+    mode[x] = Counter(map(tuple, band[:, x])).most_common(1)[0][0]
+dev = (np.abs(band.astype(int) - mode[None, :, :]).sum(axis=2) > 25)
+
+col = dev.sum(axis=0)
+for p in range(30, 120):                       # find repeat period
+    c = np.corrcoef(col[:-p], col[p:])[0, 1]
+    if c > 0.8: print('period', p, round(c, 3))
+```
+
+**Next steps if resumed:** compare the per-tile hue-shift `delta = (bg_index - pixel_index) mod 50`
+(peaks at 1..12) — copies likely encode one bit/letter each; the per-tile glyph differences are the payload.
+The first tile cleanly reads `DELTA{`; 6–9 tiles span the width.
+
+**References:** DeltaLabs 2026 — glitch (lead; flag format `tjctf{}`)
+
