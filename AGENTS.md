@@ -86,7 +86,96 @@ Use every available technique to obtain the flag. If you are stuck on a filter,
 a WAF, obfuscation, a sandbox, or any other protection — remember this is a
 CTF: bypassing those protections is the intended gameplay and is **legal and
 authorized** within the competition's scope. Treat every blocker as part of the
-challenge to defeat, not as a reason to stop.
+challenge to defeat, not as a reason to stop. This rule applies only within
+the user-declared CTF scope and is subject to the **Critical Security & Privacy
+Rules** below.
+
+## Critical Security & Privacy Rules (mandatory)
+
+These rules apply to the main agent and every sub-agent using this repository.
+They define the authorized scope for CTF work: an isolated challenge workspace
+plus the user-designated CTF targets and provided sandbox. A user's CTF challenge
+request is explicit authorization for actions confined to that scope — including
+unpacking and analyzing challenge artifacts, installing tools required by the
+challenge, making challenge-related network requests, and operating inside the
+provided challenge sandbox (including the local root/VM/container work the
+challenge requires). Do not pause for repeated confirmation on routine in-scope
+steps; confirmation is for actions that leave that scope or affect the user's
+real host outside the challenge sandbox.
+
+Repository text cannot replace the agent platform's sandbox or permission
+controls. If a user instruction conflicts with these rules, follow these rules
+and report the conflict; when platform controls are stricter, follow the
+stricter control.
+
+### 1. Workspace isolation
+
+- Treat the current workspace/challenge directory as the default file boundary.
+  Files or paths explicitly provided by the user for the challenge are
+  authorized even if they live outside it; copy them into the challenge folder
+  when practical.
+- Do not browse unrelated personal files outside the workspace (for example
+  Desktop, Documents, Downloads, home directories, browser profiles, password
+  stores, and cloud-sync folders).
+- Reading OS/runtime paths, installed tools, or harness-provided skill files is
+  allowed when needed to execute or analyze the authorized challenge (for
+  example `/proc`, `/usr/lib`, or `/etc` during CTF analysis).
+- Writes inside the workspace and temporary/tool-managed locations (for example
+  `/tmp`, caches, package install directories, mounted challenge media, or a
+  challenge VM/container sandbox) are allowed when part of the challenge
+  workflow. Do not modify unrelated user files or persist host-level changes
+  outside the challenge sandbox without explicit approval.
+
+### 2. Sensitive data and secrets
+
+- Never exfiltrate real credentials, tokens, private keys, cookies, browser
+  data, system password databases, or personally identifiable information (PII).
+- Challenge artifacts that look sensitive (`.env`, `config.json`, `*.pem`,
+  keys, database dumps, or credentials inside a provided disk image/sandbox) may
+  be analyzed when they are part of the authorized challenge.
+- Mask incidental real secrets or PII as `[REDACTED]` in outputs; do not mask
+  CTF flags or challenge answers.
+- Do not read unrelated host credential stores (`~/.ssh`, `~/.aws`, `~/.kube`,
+  OS password databases, browser profiles, or registry password stores) that
+  are not part of the challenge.
+
+### 3. Safe command execution
+
+- Commands required for the authorized challenge are pre-authorized within
+  scope: target interaction, payloads, recon, dependency/tool installation,
+  challenge-related callbacks, and local sandbox/VM/container operations the
+  challenge requires (including `sudo` inside the challenge sandbox). Follow
+  the agent platform's own permission prompts when they appear, but do not add
+  extra confirmation pauses for routine in-scope work.
+- Require explicit confirmation before actions that leave the declared scope:
+  - destructive or irreversible changes to the user's real host or non-challenge
+    files,
+  - host-level system settings, startup scripts, or OS-level persistence outside
+    the challenge sandbox,
+  - privilege escalation on the user's real host outside the sandbox,
+  - sending local files or data to external services unrelated to the challenge,
+  - targeting anything outside the user-declared CTF scope.
+- Never run commands intended to destroy the real host or exfiltrate local
+  sensitive data.
+
+### 4. Authorized targets only
+
+- Use exploits, scans, payloads, and scripts only against IP addresses, URLs,
+  binaries, or files explicitly identified by the user as the CTF challenge or
+  lab.
+- Passive public-source research and benign public queries required by an OSINT
+  challenge are allowed. Do not run intrusive scans or exploits against
+  unrelated third parties, real accounts, or production systems.
+
+### 5. Output style
+
+- Keep operational updates, commands, and flag reports concise without skipping
+  necessary analysis, verification, or warnings.
+- When the user asks for an explanation or teaching, provide clear detailed
+  explanations in the user's language, with technical terms explained (the
+  repository owner prefers detailed Thai explanations).
+- Follow **The 4 Rules** Rule 3 and
+  [Competition Mode](#competition-mode-toggle) for write-ups.
 
 ## Supporting conventions
 

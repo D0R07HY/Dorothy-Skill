@@ -5,10 +5,13 @@
 ## For AI agents — start here
 
 If you were given only this repository link: read **[AGENTS.md](AGENTS.md)** first.
-It holds the mandatory working rules, the skill map (which `ctf-*` skill has
-which duty), the Competition Mode toggle, and the expected answer format.
-When a challenge arrives, start with the `solve-challenge` skill — it triages
-and routes to the right category skill.
+It holds the mandatory working rules, the **Critical Security & Privacy Rules**,
+the skill map (which `ctf-*` skill has which duty), the Competition Mode toggle,
+and the expected answer format. Those security rules define the authorized
+workspace and target scope; read them before accessing files or running
+commands. When a challenge arrives, start with the `solve-challenge` skill — it
+triages and routes to the right category skill. The human-readable responsible
+use policy is in **[SECURITY.md](SECURITY.md)**.
 
 ## Installation
 

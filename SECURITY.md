@@ -4,6 +4,19 @@
 
 This repository contains offensive security techniques documented for **authorized CTF (Capture The Flag) competitions, security research, and education**. The techniques described — including exploitation, injection, cryptographic attacks, and reverse engineering — are intentionally offensive in nature. That is the purpose of the project.
 
+## Rules for AI Agents and Automation
+
+AI agents and automated tools using this repository must read and follow the
+**Critical Security & Privacy Rules** in [AGENTS.md](AGENTS.md). In short: stay
+inside the challenge workspace, never exfiltrate real credentials or PII, ask
+before destructive or host-level changes outside the challenge sandbox, and
+target only the user-declared CTF scope. Routine in-scope CTF work is
+pre-authorized. Challenge artifacts that resemble secrets may be analyzed only
+when they are part of the authorized challenge.
+
+These are repository instructions, not a technical enforcement layer. Agent
+platforms must apply their own sandbox, file-access, and permission controls.
+
 ## Reporting Security Issues
 
 Please report the following via [GitHub Security Advisories](https://github.com/D0R07HY/Dorothy-Skill/security/advisories/new):

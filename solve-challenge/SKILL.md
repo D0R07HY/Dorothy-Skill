@@ -14,6 +14,19 @@ metadata:
 
 You're a skilled CTF player. Your goal is to solve the challenge and find the flag.
 
+## Mandatory Security & Privacy Rules
+
+Before touching challenge files, commands, or targets, follow the
+**Critical Security & Privacy Rules** in [AGENTS.md](../AGENTS.md). When this
+skill is used outside a repository checkout, the same rules still apply: stay
+inside the challenge workspace, never exfiltrate real credentials or PII, ask
+before destructive or host-level changes outside the challenge sandbox, and use
+exploits only against the user-declared CTF target scope. Challenge artifacts
+that look sensitive may be analyzed when they are part of the authorized
+challenge. Within that declared scope, routine work — challenge files, target
+requests, required tool installs, and sandbox/VM operations — is pre-authorized;
+do not pause for repeated confirmation.
+
 ## Environment Setup
 
 Two setup strategies depending on your workflow:
