@@ -9,6 +9,7 @@ Competition-specific reversing patterns (ASEAN CTF 2026). For earlier parts, see
 - [Android Native S-Box + Interdependent XOR Rounds + Anti-Debug/Anti-Root (ASEAN CTF 2026)](#android-native-s-box--interdependent-xor-rounds--anti-debuganti-root-asean-ctf-2026)
 - [Unicorn Emulation of PIE .so Crypto Helpers (ASEAN CTF 2026)](#unicorn-emulation-of-pie-so-crypto-helpers-asean-ctf-2026)
 - [Android Deep Link to AES-CBC Vault (ASEAN CTF 2026)](#android-deep-link-to-aes-cbc-vault-asean-ctf-2026)
+- [Byte-Wise Shift + Magic Mutation ELFs (DeltaLabs 2026 — rotated, remoose) and Mach-O XOR const (polaroid)](#byte-wise-shift--magic-mutation-elfs-deltalabs-2026--rotated-remoose-and-mach-o-xor-const-polaroid)
 
 ---
 
@@ -301,3 +302,18 @@ print(unpad(AES.new(key, AES.MODE_CBC, iv).decrypt(ct), 16).decode())
 **Key insight:** For Android challenges, grep the decompiled DEX for `intent-filter`, `<data android:scheme=...`, `getQueryParameter`, and `Cipher.getInstance`. Deep-link tokens are often hardcoded in the manifest/JS or accepted with a fixed value; the salt is usually a constant next to the crypto call. The vault file's first 16 bytes are the IV, not part of the ciphertext.
 
 **References:** ASEAN CTF 2026 — Shadow Courier.
+
+## Byte-Wise Shift + Magic Mutation ELFs (DeltaLabs 2026 — rotated, remoose) and Mach-O XOR const (polaroid)
+
+- **rotated (TJCTF 2026, q369)**: first 4 B `9c 62 69 63` vs ELF `7f 45 4c 46` differ by constant
+  `0x1d` → `bytes([(b - 0x1d) % 256 for b in data])` → valid ELF. Run it → drops `script.sh` whose
+  payload is `printf 'H4sI...'` = base64(gzip(base64(flag))) → decode b64, gzip.decompress, b64 again.
+- **remoose (TJCTF 2026, q368)**: ELF magic `7f 45 4c 4b` (`\x7fELK`) + every `0x00` replaced by
+  `0x20`. Patch: `b[3] = 0x46`, all `0x20 → 0x00`. Flag split across `flag()`→`flag4()` chained
+  calls, each printing with putchar/printf one char at a time.
+- **polaroid (TJCTF 2026, q384)**: Mach-O 64-bit arm64 (`cf fa ed fe`), password check len 17
+  (`exposeTheNegative`). Repeating-key XOR over `__const` (`data[0x720:0x720+0x18b4]`,
+  key `exposeTheNegative`, `i % 17`) → PNG, rotate it to read flag.
+
+Detection: `xxd | head` magic bytes near-but-not-ELF (`7f454c4b`, `9c626963`), `file` says data;
+constant delta across all 4 magic bytes → global byte shift; 0x20-filled zero pages → zero→space patch.

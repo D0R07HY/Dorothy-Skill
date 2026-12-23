@@ -20,6 +20,7 @@
 - [Ed25519 Same-Nonce Key Recovery (hxp 2018)](#ed25519-same-nonce-key-recovery-hxp-2018)
 - [Singular Curve ECDLP to Additive/Multiplicative Group (hxp 2018)](#singular-curve-ecdlp-to-additivemultiplicative-group-hxp-2018)
 - [X25519 Low-Order Points + All-Zero Check (RFC 7748)](#x25519-low-order-points--all-zero-check-rfc-7748)
+- [ECDSA Nonce Timing Leak (Minerva) → HNP + Kannan LLL (DeltaLabs 2026 — minervas-stopwatch)](#ecdsa-nonce-timing-leak-minerva--hnp--kannan-lll-deltalabs-2026--minervas-stopwatch)
 
 ---
 
@@ -956,3 +957,34 @@ LOW_ORDER_PROBES = (0, 1)
 **Workflow:** send each probe `u` (LE 32-byte encoding), derive `KDF(K)` candidates for the ≤8 possible outputs (usually just all-zero), match server MAC/ciphertext/success. If server accepts all-zero `K`, key is known with 1-2 queries. If it aborts, the check exists: pivot to twist/invalid-curve on a non-Montgomery path instead.
 
 **References:** RFC 7748 §6-7; Kleppmann curve25519 notes (cofactor/small-subgroup); Valenta et al. ePrint 2016/995 (measuring small-subgroup DH).
+
+## ECDSA Nonce Timing Leak (Minerva) → HNP + Kannan LLL (DeltaLabs 2026 — minervas-stopwatch)
+
+Files: `public_key.txt` (P-256 Qx,Qy), `flag.enc` (35 B hex), `trace.csv`
+(`id,msg_hex,h,r,s,elapsed_ns`; 1600 sigs). Hint "listen closely" = `elapsed_ns` is a stopwatch.
+
+Trigger: signing time correlates with `bit_length(k)`. Sort by `elapsed_ns`; bulk cluster
+~197.2–197.6k ns (256-bit nonces), fast outliers (139,661 / 149,148 / 149,162 / 153,317 /
+153,408 / 163,860 ns). Fit linear model `nonce_bits ≈ round((t − 69500)/500)`,
+`lz = 256 − bits`; after recovery corr(t, bit_length(k)) ≈ 0.9999.
+
+HNP: `k ≡ a·d + b (mod n)` with `a = r·s⁻¹ mod n`, `b = h·s⁻¹ mod n`, `k < 2^bits`.
+Take 6 fastest, build Kannan embedding (m+2)×(m+2) integer matrix:
+- rows 0..m−1: diagonal `n · 2^lz_i`
+- row m: `(a_i·2^lz_i …, 1, 0)`
+- row m+1: `(b_i·2^lz_i …, 0, n)`
+LLL (fpylll) → row with last entry ±n and second-last = d. Verify `d·G == Q`; all 1600 sigs verify.
+
+Decrypt: `seed = SHA256(d.to_bytes(32,'big'))`; keystream = `SHA256(seed || counter u32 BE)`
+concatenated (counter 0,1,…); XOR ciphertext. Single SHA256(d) repeated does NOT work.
+
+```python
+seed = hashlib.sha256(d.to_bytes(32, "big")).digest()
+ks = b""; i = 0
+while len(ks) < len(ct):
+    ks += hashlib.sha256(seed + i.to_bytes(4, "big")).digest(); i += 1
+pt = bytes(c ^ k for c, k in zip(ct, ks))
+```
+
+Detection: CSV of ECDSA `(r,s,h)` + timing column; hint words "stopwatch / listen / tick / Minerva".
+Refs: ePrint 2020/728 (Minerva), CVE-2019-15809, crocs-muni/minerva.

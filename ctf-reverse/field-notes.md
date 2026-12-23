@@ -374,3 +374,4 @@ Native JNI library patches Dalvik bytecode in memory via `/proc/self/maps` + `mp
 
 ### Fork + Pipe + Dead Branch Anti-Analysis
 Fork/pipe IPC where parent writes data and exits, child reads and continues. Real validation hidden in a dead branch (always-false comparison). `strace` reveals the fork/pipe pattern; patch the comparison constant to reach hidden code. See [patterns-ctf-3.md](patterns-ctf-3.md#fork--pipe--dead-branch-anti-analysis-rctf-2017).
+- **Magic mutation / byte shift:** `\x7fELK` (K→F) + `0x20→0x00` (remoose); global byte shift −0x1d from `9c626963` → ELF (rotated); Mach-O `__const` repeating-key XOR with 17-char password → rotated PNG (polaroid). See [patterns-ctf-4.md](patterns-ctf-4.md).
