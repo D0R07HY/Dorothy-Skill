@@ -475,6 +475,8 @@ Image.fromarray(diff.astype(np.uint8)).save('revealed.png')
 
 **Finding the shift value:** The repeat width is the horizontal distance between identical vertical strips. Autocorrelate a single row: `np.correlate(row, row, mode='full')` — the first peak after center is the shift.
 
+Faster numeric shortcut: brute-force the shift and take the argmin of `np.abs(img[:, p:] - img[:, :-p]).mean()` over a range (e.g. 20..120). The correct period gives a tiny mean (2.08 at p=48 in DeltaLabs 2026 "Sighting") while every other shift is ~70-90 — no autocorrelation needed. The tiles repeating the visible text at that period are just the pattern; the flag is in the difference/depth map.
+
 **Key insight:** Autostereograms encode depth via horizontal pixel displacement relative to a repeating pattern. Subtracting the image from a shifted copy of itself cancels the repeating background and reveals the depth variation as the flag text.
 
 **When to recognize:** Image has a repeating texture/pattern, challenge mentions "eyes", "seeing", "3D", "magic", or "stereogram".

@@ -24,7 +24,6 @@ Techniques specific to hiding data in image formats (JPEG, PNG, BMP, GIF). For n
 - [Steghide Passphrase in JPEG Header Metadata (Saudi/Oman CTF 2019)](#steghide-passphrase-in-jpeg-header-metadata-saudioman-ctf-2019)
 - [Corrupted PNG Magic and Lowercase Chunk Repair (Pragyan CTF 2019)](#corrupted-png-magic-and-lowercase-chunk-repair-pragyan-ctf-2019)
 - [Combined-Channel LSB Bitstream over Flattened RGB (DeltaLabs 2026)](#combined-channel-lsb-bitstream-over-flattened-rgb-deltalabs-2026)
-- [Autostereogram (Magic Eye) — Shift-Difference Depth Map (DeltaLabs 2026)](#autostereogram-magic-eye--shift-difference-depth-map-deltalabs-2026)
 
 ---
 
@@ -722,39 +721,4 @@ print(re.search(r'DELTA\{[^}]*\}', s).group())
 The tell is when `zsteg`/channel-by-channel gives nothing but the image is lossless (PNG); flatten the pixel array and read it as bytes.
 
 **References:** DeltaLabs 2026 — ZZZ (`DELTA{zsteg_1s_d3f1n1t3ly_v3ry_fun}`)
-
----
-
-## Autostereogram (Magic Eye) — Shift-Difference Depth Map (DeltaLabs 2026)
-
-**Pattern:** image is a horizontal pattern repeated with a constant period (wallpaper look) plus a
-hidden "depth" layer; prompt hints "magic eye", "stereogram", "transcend ordinary sight", "eyes".
-The repeating tiles may even spell readable text every period — that text is just the pattern.
-The flag is in the **depth map**, not in the tiles.
-
-```python
-from PIL import Image
-import numpy as np
-
-a = np.array(Image.open('holy_shit.png').convert('RGB')).astype(int)
-
-# 1) find the stereo period: the correct shift makes the picture almost self-identical
-best = min((float(np.abs(a[:, p:] - a[:, :-p]).mean()), p) for p in range(20, 120))
-print(best)          # e.g. (2.08, 48)  — every other shift is ~70-90
-
-p = best[1]          # 48 here
-
-# 2) depth map = pixels that deviate from their stereo twin
-d = np.abs(a[:, p:] - a[:, :-p]).sum(axis=2)      # H x (W-p)
-band = d[55:85]                                   # the rows where the text lives
-band = (band - band.min()) / (band.max() - band.min())
-# upscale + save, then read: DELTA{tr4nsc3nd3nt_m4g1c_3y3_1s_r34l}
-```
-
-**Key insight:** when you see the same text repeating every `p` pixels and it looks "glitched" by an
-echo — suspect an autostereogram. The text you read in one tile is a **decoy pattern**; the
-`|row − row shifted by p|` difference is the real channel. The sharp minimum of mean abs diff over
-shifts (2 vs 70+) is unambiguous. Try contrast-stretch + vertical upscale before reading.
-
-**References:** DeltaLabs 2026 — Sighting (`holy_shit.png`)
 
