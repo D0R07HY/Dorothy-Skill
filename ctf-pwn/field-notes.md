@@ -243,3 +243,5 @@ Over-unmap via mmap(small)/munmap(large) destroys adjacent mappings. Thread stac
 ## Useful Commands
 
 `checksec`, `one_gadget`, `ropper`, `ROPgadget`, `seccomp-tools dump`, `strings libc | grep GLIBC`. See [rop-advanced.md](rop-advanced.md) for full command list and pwntools template.
+
+- **Name-the-vuln answers (vuln):** `fgets` + `printf(buf)` in an unstripped ELF → format string vulnerability → `DELTA{formatstringvulnerability}`. See [format-string.md](format-string.md).

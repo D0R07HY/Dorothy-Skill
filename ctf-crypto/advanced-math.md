@@ -1214,3 +1214,29 @@ flag=Path('flag.enc').read_bytes(); k=long_to_bytes(cheb_T(0x1337C0DE,10**25,M))
 print(bytes(flag[i]^k[i%len(k)] for i in range(len(flag))))
 ```
 - Flag: `tjctf{ch3bysh3v_p0lyn0m1!l_676767}`
+
+## Quadratic Form Stationary Point over F_p → Linear System (DeltaLabs 2026 — squares / TJCTF 2026)
+
+`H(x) = xᵀ M x − 2 cᵀ x (mod p)` and "secret input x is a stationary point of H(x)".
+`∇H = 2(M x − c) = 0`; when M is symmetric (usual) this is just `M x = c (mod p)`.
+Solve by Gaussian elimination mod p, then `bytes(x)` is the flag (trailing spaces = padding).
+
+- p=257, M 52×52, c 52 in squares. Parsing tip: `out_1.txt` has space-separated rows
+  (not Python commas) — `rows = re.findall(r'\[([^\[\]]+)\]', mtxt)`, `r.split()`; c is comma-separated.
+- Solve script:
+```python
+A = [[M[i][j] % p for j in range(n)] + [c[i] % p] for i in range(n)]
+for col in range(n):
+    piv = next(r for r in range(col, n) if A[r][col] % p)
+    A[col], A[piv] = A[piv], A[col]
+    inv = pow(A[col][col], -1, p)
+    A[col] = [(v * inv) % p for v in A[col]]
+    for r in range(n):
+        if r != col and A[r][col]:
+            f = A[r][col]
+            A[r] = [(A[r][k] - f*A[col][k]) % p for k in range(n+1)]
+x = [A[i][n] for i in range(n)]
+print(bytes(x))
+```
+- Flag: `tjctf{m4tr1c3s_4r3_4ll_y0u_n33d}`.
+- M not symmetric → solve `(M + Mᵀ) x = 2c`.

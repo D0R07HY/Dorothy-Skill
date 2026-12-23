@@ -747,3 +747,17 @@ flip candidate magic/segment bytes and check `sha256` until it matches. Then vie
 
 **References:** DeltaLabs 2026 — Broken Image
 
+
+## Grayscale Container Re-interpreted as RGB Triplets (DeltaLabs 2026 — triplets / TJCTF 2026)
+
+PNG 1888×1888 grayscale + tEXt Comment `2000x594`: raw gray buffer 3,564,544 B while
+2000·594·3 = 3,564,000 B. Reinterpret the raw gray bytes as (H=594, W=2000, 3) RGB →
+original photo with the flag text overlaid (light gray → zoom/contrast).
+
+```python
+raw = np.array(Image.open('chall.png')).tobytes()
+rgb = np.frombuffer(raw[:2000*594*3], dtype=np.uint8).reshape(594, 2000, 3)
+Image.fromarray(rgb, 'RGB').save('recovered.png')
+```
+- Flag: `tjctf{my_1m3g3_b3c3m3_bl3ck_&_wh1t3}`.
+- Hint principle: tEXt dimensions ≠ IHDR dimensions → check `w·h·3 == ihdr_w·ihdr_h`.

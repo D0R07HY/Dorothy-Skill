@@ -710,3 +710,16 @@ the intended reading.
 **References:** DeltaLabs 2026 — Glitch (TJCTF 2026 original, author pinebery); public writeups
 (e.g. z68d.github.io, yuri08-qa210.github.io) confirm the resistor color-code reading.
 
+
+## SSTV-like WAV Decoded with Hilbert Instantaneous Frequency (DeltaLabs 2026 — Signal)
+
+WAV 44.1 kHz mono, spectrogram shows 1200 Hz sync pulses with ~150 ms line period (240 lines,
+tone blocks ~1540/1900/2234 Hz). Instead of an SSTV decoder:
+
+1. band-pass 900–2600 Hz (4th-order butter + filtfilt)
+2. instantaneous frequency: `inst = np.diff(np.unwrap(np.angle(hilbert(y)))) / (2*np.pi) * sr`
+3. each 150 ms line (t0 ≈ 0.9 s) → 320 samples; 240 lines → 240×320
+4. map 1500–2300 Hz → 0–255 gray → image → read text
+
+- Flag: `DELTA{r0b0t_1s_pr0b4bly_34sy??}`.
+- Detection: horizontal banding in spectrogram + sync tone; no exact SSTV mode needed.

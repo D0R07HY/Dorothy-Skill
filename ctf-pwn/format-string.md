@@ -692,3 +692,11 @@ fmtstr = b"%9x%11$n" + b"\x20\x20\x60\x00\x00\x00\x00\x00"
 **Key insight:** Format-string null-byte restrictions only bite when the address precedes the format directives. Put the directives first so `printf` parses them before touching the address, then let `%$n` reference the trailing address slot.
 
 **References:** FireShell CTF 2019 — casino, writeup 12916
+
+## DeltaLabs 2026 — vuln (identify the vulnerability class, "part1" style answer)
+
+Prompt: "part1: Vulnerability found from the binary (concatenate the words together) ...
+example: format string vulnerability -> formatstringvulnerability; Flag format: DELTA{part1}".
+ELF64 non-PIE not stripped: canary `0xdeadbeef` at [rbp-0x54]; `fgets(buf,0x40,stdin)` into
+rbp-0x50; then `printf(buf)` → user input is the format string. Answer:
+`DELTA{formatstringvulnerability}`. No exploit needed — just name the class from disassembly.

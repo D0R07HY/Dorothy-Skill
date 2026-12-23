@@ -317,3 +317,10 @@ print(unpad(AES.new(key, AES.MODE_CBC, iv).decrypt(ct), 16).decode())
 
 Detection: `xxd | head` magic bytes near-but-not-ELF (`7f454c4b`, `9c626963`), `file` says data;
 constant delta across all 4 magic bytes → global byte shift; 0x20-filled zero pages → zero→space patch.
+
+- **Sable Keys (DeltaLabs 2026, q389)**: PE64 `sable_keys.exe`; `argc==2`, `strlen==43`;
+  loop i=0..42 compares `table[i]` (.rdata RVA 0x5080, raw 0x2a80) with
+  `(19*prev + input[i]*(31+7*i) + i*i) % 251`, prev=17 at i=0 else input[i-1].
+  `mul 0x828cbfbf; shr 39` = unsigned /251 magic → modulus 251. Solve sequentially:
+  `input[i] = (table[i] - 19*prev - i*i) * inv(31+7*i) mod 251`. Decoy branch `argc==31337`
+  prints a fake flag. Flag `0xV01D{sable_keys_turn_only_after_midnight}`.

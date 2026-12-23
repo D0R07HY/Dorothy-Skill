@@ -167,3 +167,11 @@ Oracle returns edit distance between guess and secret. Determine length from emp
 ## rvim Jail Escape via Python3 (BKP 2017)
 
 `rvim` blocks `:!` but `:python3 import os; os.system("cmd")` executes arbitrary commands. Check `:version` for `+python3`/`+lua`/`+ruby`. See [games-and-vms-3.md](games-and-vms-3.md#rvim-jail-escape-via-custom-vimrc-with-python3-execution-bkp-2017).
+
+## Google Form HTML Leak — FB_PUBLIC_LOAD_DATA_ (DeltaLabs 2026 — Feedback)
+
+Google Forms embeds the whole form schema (including the confirmation message text) in
+`FB_PUBLIC_LOAD_DATA_ = [null, [...]]` in the page HTML *before* submit.
+`curl -sL <forms.gle short link>` → grep `DELTA{` / `FLAG`; the "Thank you" text contained
+`FLAG: DELTA{th4nks_f0r_th3_f33db4ck!}`. Challenge points to a Google Form → fetch the HTML
+and grep flag regexes first; no need to actually submit the form.

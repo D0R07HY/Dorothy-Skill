@@ -140,3 +140,22 @@ for i in range(0,len(bits),8):
 print(out.decode())
 ```
 - Flag: `tjctf{wow_you_actually_read_it}`. Detection: compare IHDR bodies across a set of PNGs → >1 unique compression byte (or any non-zero).
+
+## Custom TSCF Format — Raw RGBA Pixels, ASCII in Unused Byte (DeltaLabs 2026 — thomas-schools-of-china / TJCTF 2026)
+
+`chall.tsc` magic `TSCF` (16–17 B header: ver=1, h=60, w=61) + low entropy → raw RGBA
+(61×60×4 B, pixel bytes like `00 XX YY ZZ`). Bytes [1:4] of each pixel are ASCII in
+3-char chunks. Skip triple-equal bytes (AAA/BBB padding), gather chunks matching
+`[a-z0-9_{}!]+`, join, find `tjctf{...}`.
+
+```python
+body = data[16:]
+chunks = []
+for i in range(0, len(body)-3, 4):
+    s = bytes(body[i+1:i+4]).decode(errors='ignore')
+    if len(s) == 3 and s[0] == s[1] == s[2]: continue
+    if re.fullmatch(r"[a-z0-9_{}!]+", s): chunks.append(s)
+text = ''.join(chunks)
+```
+- Flag: `tjctf{c0ngr4ts_u_s0lv3d_my_f1st_CTF_chall!_btw_1_l1ke_b1rds}`.
+- ID principle: magic + low entropy + 4-byte repetition ⇒ uncompressed pixel buffer.

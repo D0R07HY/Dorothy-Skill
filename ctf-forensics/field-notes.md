@@ -84,3 +84,7 @@ One-line summaries that support [`SKILL.md`](SKILL.md): disk, memory, Windows, L
 
 - **PNG IHDR compression-method byte (check-the-fine-print):** file offset 26 = 0/1 covert bit even in spec-illegal value 1; 248 PNGs → 31 B flag. See [header-covert-channels.md](header-covert-channels.md).
 - **ZipCrypto known-plaintext (skeleton):** `$pkzip2$` type 2 + STORED → 16-byte PNG magic as plaintext → `bkcrack` internal keys → decrypt. See [disk-recovery.md](disk-recovery.md).
+
+- **SSTV-like WAV via Hilbert instantaneous frequency (Signal):** 150 ms lines / 240 lines / 1200 Hz sync → band-pass 900–2600 + Hilbert freq → 240×320 image. See [stego-advanced-2.md](stego-advanced-2.md).
+- **TSCF custom format (thomas-schools-of-china):** magic TSCF + raw RGBA 61×60; ASCII hidden in bytes [1:4] of each pixel. See [header-covert-channels.md](header-covert-channels.md).
+- **Grayscale→RGB triplets (triplets):** tEXt `2000x594` vs grayscale 1888×1888 → reshape raw bytes to (594,2000,3) RGB. See [stego-image.md](stego-image.md).

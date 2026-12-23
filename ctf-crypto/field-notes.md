@@ -197,3 +197,5 @@ Divide-and-conquer SPN key recovery: attack each S-box position independently, i
 - **ECDSA timing → HNP (Minerva):** `trace.csv` with `elapsed_ns`; fast sigs = short nonces → HNP lattice (Kannan embedding + LLL) → d → SHA-256 counter-mode XOR. See [ecc-attacks.md](ecc-attacks.md).
 
 - **Chebyshev T_n mod prime (wavy):** recurrence `2·val·cur − prev` + huge n → matrix exponentiation of `[[2x,-1],[1,0]]`; XOR keystream cycles if ct longer than secret. See [advanced-math.md](advanced-math.md).
+
+- **Quadratic form stationary point (squares):** `H(x)=xᵀMx−2cᵀx` → `Mx=c (mod p)` → Gaussian elimination mod p → `bytes(x)` = flag. See [advanced-math.md](advanced-math.md).
