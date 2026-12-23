@@ -262,6 +262,14 @@ truncated height (so brute-forcing h against the stored CRC fails); the zlib siz
 row count directly. Hidden rows usually hold a rendered text flag (e.g. DeltaLabs/THEM?!CTF 2026
 `THEM?!CTF{m4yb3_y0u_sh0uld_4lw4ys_tw34k_th3_png_f1l3_1ts3lf}`, bottom 541 black rows).
 
+**Palette twist (DeltaLabs 2026 — Chunk Loader):** for palette PNGs the expected row size is
+`w*1 + 1` not `w*3+1`. The hidden rows may use palette indices whose `tRNS` alpha is 0 — the
+RGB render shows black, so threshold the **index array** (e.g. `idx != background`) to see the
+text/QR/URL. Decoy strings in the `eXIf` chunk can be the password for a linked locked paste
+(Chunk Loader: eXIf `WQLNhxrQhy` unlocked `pastebin.com/qxBEmcaf` → double base64 →
+`FLAG{minecraft_cosmic}` → flag format `DELTA{md5{}}` = `DELTA{md5hex('FLAG{minecraft_cosmic}')}`).
+Pastebin locked paste needs POST `_csrf-frontend` + `is_burn=1` + `PostPasswordVerificationForm[password]`.
+
 ---
 
 ## PNG Chunk Reordering (0xFun 2026)
