@@ -105,6 +105,8 @@ flag = ''.join(chr((ord(c) - 0xE0100) + 16) for c in hidden)
 
 **Detection:** Characters appear invisible but have non-zero length. Check with `[hex(ord(c)) for c in text]` -- look for codepoints in `0xE0100-0xE01EF` or `0xFE00-0xFE0F` range.
 
+**DeltaLabs 2026 — Robots (q359):** description is `🤖` + 27 chars in U+E0100–U+E01EF (no attachment). JSON API shows them as surrogate pairs (`\udb40\udd34`…); combine to codepoints first, skip the visible emoji, then `chr(cp - 0xE0100 + 16)` for each → `DELTA{r0b0ts_4r3_r34l_frfr}` (flag length 27 — one char per selector).
+
 ### Unicode Tags Block (U+E0000-U+E007F) (UTCTF 2026)
 
 **Pattern (Hidden in Plain Sight):** Invisible Unicode Tag characters embedded in URLs, filenames, or text. Each tag codepoint maps directly to an ASCII character by subtracting `0xE0000`. URL-encoded as 4-byte UTF-8 sequences (`%F3%A0%81%...`).

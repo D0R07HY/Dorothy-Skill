@@ -3,6 +3,7 @@
 ## Table of Contents
 - [Common Encodings](#common-encodings)
   - [Base64](#base64)
+  - [Looped / N-Layer Base64 (DeltaLabs 2026)](#looped--n-layer-base64-deltalabs-2026)
   - [Base32](#base32)
   - [Hex](#hex)
   - [IEEE 754 Floating Point Encoding](#ieee-754-floating-point-encoding)
@@ -38,6 +39,33 @@ See also: [encodings-advanced.md](encodings-advanced.md) - Verilog/HDL, Gray cod
 echo "encoded" | base64 -d
 # Charset: A-Za-z0-9+/=
 ```
+
+### Looped / N-Layer Base64 (DeltaLabs 2026)
+
+**Pattern (Looped Cipher):** file is pure Base64 whose decoded output is *again* pure Base64 — repeated many times (e.g. 20 layers). Description hints "looped"/"nested"/"many times".
+
+**Recipe:** decode in a loop, stop when decode raises (padding error) or when output is no longer Base64 (contains `{...}`):
+
+```python
+import base64
+
+d = open("b64.txt", "rb").read().strip()
+layers = 0
+while True:
+    try:
+        d2 = base64.b64decode(d)
+    except Exception:          # binascii.Error: Incorrect padding
+        break
+    if d2 == d:
+        break
+    d = d2
+    layers += 1
+print(layers, d)               # 20 b'DELTA{...}'
+```
+
+**Verify:** re-encode the flag `layers` times and compare byte-for-byte with the attachment (size grows `4*ceil(n/3)` per layer: 38 → 52 → ... → 13,280 bytes for 20 layers).
+
+**Don't** use `validate=True` on multi-line input; `.strip()` each iteration. If the chain mixes encodings (base64 → hex → base64 → zlib), use `auto_decode` below instead.
 
 ### Base32
 ```bash

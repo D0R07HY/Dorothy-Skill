@@ -5,6 +5,8 @@ LFSR, RC4, and XOR-based stream cipher attacks. For block cipher attacks (AES, p
 ## Table of Contents
 - [LFSR Stream Cipher Attacks](#lfsr-stream-cipher-attacks)
   - [Berlekamp-Massey Algorithm](#berlekamp-massey-algorithm)
+  - [Predicting Post-Prefix Keystream with Berlekamp-Massey (DeltaLabs 2026)](#predicting-post-prefix-keystream-with-berlekamp-massey-deltalabs-2026)
+  - [Small-State LFSR Seed Brute Force (DeltaLabs 2026)](#small-state-lfsr-seed-brute-force-deltalabs-2026)
   - [Correlation Attack](#correlation-attack)
   - [Known-Plaintext on LFSR Keystream](#known-plaintext-on-lfsr-keystream)
   - [Galois vs Fibonacci LFSR](#galois-vs-fibonacci-lfsr)
@@ -27,6 +29,44 @@ LFSR, RC4, and XOR-based stream cipher attacks. For block cipher attacks (AES, p
 Linear Feedback Shift Registers generate keystreams from an initial state and feedback polynomial. Common in CTF crypto challenges and lightweight/custom ciphers.
 
 **Detection:** Look for bit-level operations (XOR, shift, AND with tap mask), short repeating keystreams, or challenge descriptions mentioning "stream cipher", "LFSR", "shift register", or "linear recurrence".
+
+### Small-State LFSR Seed Brute Force (DeltaLabs 2026)
+
+**Pattern (Matrix Expansion):** Encryptor source is given with an LFSR whose state is only 16 bits (or any small W-bit state, `seed & ((1<<W)-1)`), XORing `get_byte()` output with the plaintext. The seed is hidden (even set to a non-numeric joke string in source), but the **effective key space is only 2^W**.
+
+**Recipe:** reimplement the LFSR exactly (bit order matters!), loop over all `range(1 << W)`, decrypt and filter for the flag prefix.
+
+```python
+import ast
+
+ct = ast.literal_eval(open("expansion_ciphertext.txt").read())  # list[int], 0..255
+
+class LFSR:
+    def __init__(self, seed):
+        self.state = seed & 0xFFFF               # 16-bit state
+    def clock(self):
+        s = self.state
+        fb = ((s >> 15) ^ (s >> 4) ^ (s >> 2) ^ (s >> 1)) & 1
+        self.state = ((s << 1) | fb) & 0xFFFF
+        return fb
+    def get_byte(self):
+        byte = 0
+        for i in range(8):
+            byte |= (self.clock() << i)          # LSB-first bit packing
+        return byte
+
+for seed in range(1 << 16):                      # 65,536 candidates
+    l = LFSR(seed)
+    pt = bytes(b ^ l.get_byte() for b in ct)
+    if pt.startswith(b"DELTA{") and pt.endswith(b"}"):
+        print(seed, hex(seed), pt)               # 44257 0xace1 b'DELTA{...}'
+```
+
+**Key checks:**
+- **Bit packing order** (`bit << i` = LSB-first vs `bit << (7-i)` = MSB-first) — copy from source.
+- Tap indices are relative to the *shifted* state; copy the feedback expression verbatim.
+- Verify by re-encrypting the recovered flag with the found seed → ciphertext must match.
+- Only works when state width W is small (W ≤ ~20). If W is large, see Berlekamp-Massey / correlation attack below.
 
 ### Berlekamp-Massey Algorithm
 
@@ -115,6 +155,41 @@ def lfsr_next(state, taps):
 ```
 
 </details>
+
+### Predicting Post-Prefix Keystream with Berlekamp-Massey (DeltaLabs 2026)
+
+**Pattern (Linear, q353):** The challenge hands you a bit-string `stream` of length N (e.g. 256 bits) plus `encrypted_flag` (e.g. 43 bytes = 344 bits). The provided bits are a **training prefix**; the keystream actually used to encrypt the flag starts at index N, not index 0.
+
+Recipe:
+1. Run Berlekamp-Massey on the given `stream` → connection polynomial C, length L (here L = 61; 256 > 2·61 so BM is stable).
+2. Extend the sequence by `len(ct)*8` bits with `s[t] = XOR_{j=1..L, C[j]=1} s[t-j]` (mod 2).
+3. Take `full[N : N + len(ct)*8]` as keystream bits, pack **MSB-first** into bytes, XOR with the ciphertext.
+
+```python
+bits = [int(c) for c in stream]
+L, C = berlekamp_massey(bits)              # L = 61 for the DeltaLabs sample
+full = bits[:]
+need = len(bits) + len(encrypted_flag) * 8
+while len(full) < need:
+    nxt = 0
+    for j in range(1, L + 1):
+        if j < len(C) and C[j]:
+            nxt ^= full[-j]
+    full.append(nxt)
+
+ks_bits = full[len(bits):need]
+ks = bytes(int(''.join(map(str, ks_bits[i:i+8])), 2)
+           for i in range(0, len(ks_bits), 8))
+flag = bytes(a ^ b for a, b in zip(encrypted_flag, ks))
+```
+
+**Pitfalls:**
+- **Do not start keystream at index 0** — the prefix bits are history; the ciphertext was XORed with the *next* bits after the prefix.
+- Packing order: MSB-first worked here; if the plaintext is garbage try LSB-first (`np.packbits(bits, bitorder='little')`).
+- Sanity check L: if L comes out ≈ N/2, the stream is not linear or you have too few bits — gather more.
+- This is pure known-keystream prediction (no known plaintext needed); it also predicts *backwards* if you need earlier bits.
+
+**References:** DeltaLabs 2026 — Linear (q353), L=61, 256-bit prefix, 43-byte ciphertext, flag `DELTA{lfsr_is_too_linear_to_be_secure_f7a2}`.
 
 ### Correlation Attack
 

@@ -2,6 +2,7 @@
 
 ## Table of Contents
 - [Small Public Exponent (Cube Root)](#small-public-exponent-cube-root)
+- [RSA Prime Leak with Unknown Low Bits (Partial p Brute Force, DeltaLabs 2026)](#rsa-prime-leak-with-unknown-low-bits-partial-p-brute-force-deltalabs-2026)
 - [Common Modulus Attack](#common-modulus-attack)
 - [Wiener's Attack (Small Private Exponent)](#wieners-attack-small-private-exponent)
 - [Pollard's p-1 Factorization](#pollards-p-1-factorization)
@@ -1282,5 +1283,46 @@ See [advanced-math.md](advanced-math.md) for GF(2)[x] polynomial arithmetic and 
 **Pattern (Matrixfun, Nullcon 2026):** `c = A @ p + b (mod m)` with composite m. Chosen-plaintext difference attack. For composite modulus, solve via CRT in each prime factor field separately.
 
 See [advanced-math.md](advanced-math.md) for CRT approach and Gauss-Jordan implementation.
+
+## RSA Prime Leak with Unknown Low Bits (Partial p Brute Force, DeltaLabs 2026)
+
+**Pattern (Bits and Pieces):** `output.txt` gives `n, e, c`, and `p_leak` — a prime `p` with its **low k bits zeroed** (here k = 20: `p_leak & ((1<<20)-1) == 0`). Comment hints "I lost the last 20 bits of p... can you find them?".
+
+**Key insight:** The unknown part is only `2^k` values → try every `p = p_leak + x` (`0 <= x < 2^k`) and test `n % p == 0`. ~0.8 s for k=20 in pure Python; use `gmpy2` or only odd `x` for larger k.
+
+```python
+import re
+from pathlib import Path
+
+txt = Path("output_final.txt").read_text()
+v = {m.group(1): int(m.group(2)) for m in re.finditer(r"^(\w+)\s*=\s*(\d+)", txt, re.M)}
+n, e, c, p_leak = v["n"], v["e"], v["c"], v["p_leak"]
+
+k = 20
+assert p_leak & ((1 << k) - 1) == 0        # low k bits were zeroed
+for x in range(1 << k):
+    p = p_leak + x
+    if n % p == 0:
+        q = n // p
+        break
+else:
+    raise SystemExit("not found — check whether leak is p>>k instead")
+
+assert p * q == n
+d = pow(e, -1, (p - 1) * (q - 1))
+m = pow(c, d, n)
+print(m.to_bytes((m.bit_length() + 7) // 8, "big"))   # b'DELTA{...}'
+```
+
+**Disambiguate the leak layout first:**
+- `p_leak` bit_length ≈ 512 here means **p itself had low bits zeroed** → `p = p_leak + x`.
+- If `p_leak` bit_length ≈ 492 (p>>20), then `p = (p_leak << 20) + x`.
+- Check `p_leak & ((1<<k)-1) == 0`; if yes use `+x`, otherwise try `(p_leak << 20) + x` as a fallback.
+
+**Verification:** `p*q == n` and decrypted message starts with `DELTA{`; re-encrypt `pow(m, e, n) == c`.
+
+**References:** DeltaLabs 2026 — Bits and Pieces (q352; x=778435; flag `DELTA{r5a_p4rt1al_l3ak_i5_d4n9erous}`).
+
+---
 
 See also: [rsa-attacks-2.md](rsa-attacks-2.md) for specialized RSA techniques (p=q bypass, cube root CRT, phi(n) multiple factoring, signature forgery, weak keygen, batch GCD, partial key recovery, CRT fault attack, homomorphic bypass).

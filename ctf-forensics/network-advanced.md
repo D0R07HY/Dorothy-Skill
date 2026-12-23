@@ -21,6 +21,8 @@ For USB/HID/Bluetooth peripheral capture analysis (mouse/pen drawing recovery, k
 - [RC4 Stream Identification in Shellcode PCAP (CODE BLUE 2017)](#rc4-stream-identification-in-shellcode-pcap-code-blue-2017)
 - [ICMP Ping Time-Delay Covert Channel (DefCamp 2018)](#icmp-ping-time-delay-covert-channel-defcamp-2018)
 - [Custom UDP Covert Channel Framing and Chunk Reassembly (ASEAN CTF 2026)](#custom-udp-covert-channel-framing-and-chunk-reassembly-asean-ctf-2026)
+- [RTP VoIP Call → PCM16 LE → LSB Base64 (DeltaLabs 2026)](#rtp-voip-call--pcm16-le--lsb-base64-deltalabs-2026)
+- [Sequenced UDP Audio Chunks → Spectrogram Text (DeltaLabs 2026)](#sequenced-udp-audio-chunks--spectrogram-text-deltalabs-2026)
 
 ---
 
@@ -627,3 +629,53 @@ print(text.decode("utf-8", errors="replace"))
 **Key insight:** Custom covert protocols are easy to reverse from the payload itself: fixed magic bytes near offset 0, a repeated constant (port + marker), then a monotonic counter (try 2-byte/4-byte BE and LE). Type bytes usually split "telemetry JSON" from "chunked data". Use `setdefault` so retransmitted chunks cannot overwrite the first-seen copy, and verify the final sequence count (`type 0xFF` payload or max seq) before joining.
 
 **References:** ASEAN CTF 2026 — Beacon in the Dark.
+
+## RTP VoIP Call → PCM16 LE → LSB Base64 (DeltaLabs 2026)
+
+**Pattern (voice-in-the-packet, q387):** PCAP with several UDP flows; two single-packet flows contain literal fake flags (decoys) in the payload; the real carrier is a 1000-packet RTP stream.
+
+- RTP header = 12 bytes: `80 00 | seq (u16) | timestamp (u32) | SSRC (u32)`; payload 160 B = 80 × int16-LE PCM samples (8 kHz, 20 ms/packet).
+- Concatenate `payload[12:]` for all packets of the real flow → 80,000 samples = 10 s (a clean 440 Hz sine here).
+- The flag hides in the **LSB of the first samples** (bit 0 of each int16), packed big-endian: first 400 samples → `\x00\x00\x01` + `` ` `` + a base64 string.
+
+```python
+from scapy.all import rdpcap, UDP, IP
+import numpy as np, re, base64
+
+buf = bytearray()
+for p in rdpcap('call.pcap'):
+    if UDP in p and p[IP].src == '192.168.1.100':      # the 1000-packet flow
+        buf += bytes(p[UDP].payload)[12:]              # strip 12-byte RTP header
+
+pcm = np.frombuffer(bytes(buf), dtype='<i2')
+packed = np.packbits((pcm[:400] & 1).astype(np.uint8), bitorder='big').tobytes()
+b64 = re.search(rb'[A-Za-z0-9+/=]{20,}', packed).group(0)
+print(base64.b64decode(b64))     # b'tjctf{h3y_v0ip_s73g_is_4_7hing}'
+```
+
+**How to recognize:** UDP packets starting with `0x80` and monotonic sequence/timestamp counters, payload 160/320 B (codec-dependent). Pick the flow with hundreds/thousands of packets — single-packet flows containing `flag{...}` ASCII are decoys. Try LSB of the PCM samples early; codec misidentification (µ-law/A-law vs PCM16) produces garbled spectra and wastes time.
+
+**References:** DeltaLabs / TJCTF 2026 — voice-in-the-packet.
+
+## Sequenced UDP Audio Chunks → Spectrogram Text (DeltaLabs 2026)
+
+**Pattern (loud-packets, q398):** PCAP with ~509 UDP packets of 608-byte payloads. 459 packets start with `BTAV` + uint32 big-endian offset + 600 bytes of 16-bit LE PCM; offsets are shuffled (0..458), and ~50 noise packets have no magic.
+
+```python
+from scapy.all import rdpcap, UDP
+
+chunks = {}
+for p in rdpcap('chall.pcap'):
+    if UDP in p:
+        b = bytes(p[UDP].payload)
+        if b[:4] == b'BTAV':
+            chunks[int.from_bytes(b[4:8], 'big')] = b[8:]
+
+audio = b''.join(chunks[i] for i in sorted(chunks))   # 459 chunks, offsets 0..458
+open('loud_audio.raw', 'wb').write(audio)             # 275,228 bytes
+# render spectrogram (FFT 256, 44.1 kHz): pixel-art text in ~500-4500 Hz band
+```
+
+**How to recognize:** fixed-size UDP payloads with an unknown 4-byte magic, then a small monotonic integer (offset/index) where the sequence numbers arrive out of order, followed by audio-like PCM bytes. Build `{offset: data}`, check the offsets cover `0..N-1` contiguously, join in order, then spectrogram. Strip noise packets that lack the magic before joining. Also check for a shortened final chunk (`len(b) < 608`).
+
+**References:** DeltaLabs / TJCTF 2026 — loud-packets.

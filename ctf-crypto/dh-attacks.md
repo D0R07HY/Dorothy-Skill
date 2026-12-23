@@ -82,6 +82,8 @@ def pohlig_hellman_dh(g, h, p):
     return int(x % (p - 1))
 ```
 
+**DeltaLabs 2026 — Point Broken (q354):** Static `p, g=2, y` with a 256-bit prime `p`. `factorint(p-1)` = `2^7 · 3^15 · 5^8 · 7^4 · 11^6 · 13^5 · 17^8 · 19^7 · 23^13 · 29^7` (largest prime factor only 29) → `sympy.discrete_log(p, y, g)` solved in ~0.025 s on the first try, and `x.to_bytes(...)` was the flag itself (`DELTA{ph_attack_smooth_prime}`). Always run `factorint(p-1)` first when handed a lone DLP triple; if `sympy.discrete_log` errors on composite order, fall back to the hand-rolled Pohlig–Hellman above.
+
 ## Small-Subgroup Confinement / Lim-Lee (Static Key Recovery via CRT)
 
 **When:** static server key `b` reused across sessions, `p-1 = q * h` with many small factors in `h`. Attacker sends element of small order `r | h`, server computes `S = element^b`, oracle (MAC/decrypt/encrypt with derived key) reveals `b mod r` by brute-forcing `r` candidates. Repeat for coprime `r_i`, CRT to full `b`. Lim-Lee 1997; RFC 2785.

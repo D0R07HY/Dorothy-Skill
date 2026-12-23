@@ -33,6 +33,7 @@
 - [Last-Byte Modulus Overwrite via strlen-1 Null Truncation (OTW Advent 2018)](#last-byte-modulus-overwrite-via-strlen-1-null-truncation-otw-advent-2018)
 - [CRC32 Collision Oracle + RSA Homomorphic Signature Forgery (BSidesSF 2019)](#crc32-collision-oracle--rsa-homomorphic-signature-forgery-bsidessf-2019)
 - [RSA Time-Lock Puzzle with OpenSSL BN_mod_exp (BackdoorCTF 2026)](#rsa-time-lock-puzzle-with-openssl-bn_mod_exp-backdoorctf-2026)
+- [RSA next_prime Related Primes: Quadratic Discriminant + Gap Brute Force (DeltaLabs 2026)](#rsa-next_prime-related-primes-quadratic-discriminant--gap-brute-force-deltalabs-2026)
 
 See also: [rsa-attacks.md](rsa-attacks.md) for foundational RSA attacks (small e, Wiener, Fermat, Pollard, Hastad, common modulus, Manger oracle, Coppersmith).
 
@@ -1075,3 +1076,87 @@ def time_lock(a, N, T, chunk=400_000_000):
 **Key insight:** The time-lock is infeasible for an interactive server but fine as an offline CTF step (~24 min). Chunk `T` to fit OpenSSL's 2^29-bit BIGNUM cap, cache the result (`xT.txt`), and sanity-check the decimal length (a 2048-bit `N` gives a ~617-digit `x_T`). The seal token often comes from metadata excluded from a signature — see [stego-advanced-2.md](../ctf-forensics/stego-advanced-2.md#c2pa-jumbf-manifests-and-hidden-appn-segments).
 
 **References:** BackdoorCTF 2026 — Out of Scope (`org.kestrel.vault`, `T=715000000`; zhameer / 0xZen public writeup); R. L. Rivest, A. Shamir, D. A. Wagner, "Time-Lock Puzzles and Timed-Release Crypto" (1996).
+
+---
+
+## RSA next_prime Related Primes: Quadratic Discriminant + Gap Brute Force (DeltaLabs 2026)
+
+**Pattern (Double Trouble):** Two 1024-bit RSA moduli from `next_prime`-related primes:
+
+```python
+p1, q1 = getPrime(512), getPrime(512)
+N1 = p1 * q1
+p2 = next_prime(p1)      # p2 = p1 + a
+q2 = next_prime(q1)      # q2 = q1 + b
+N2 = p2 * q2
+c1 = pow(bytes_to_long(flag[:half]), 65537, N1)
+c2 = pow(bytes_to_long(flag[half:]), 65537, N2)
+```
+
+**Key insight:** `a = p2 − p1` and `b = q2 − q1` are **prime gaps** (small even integers, typically tens–hundreds). Expanding
+
+```
+D = N2 - N1 = (p1+a)(q1+b) - p1*q1 = b*p1 + a*q1 + a*b
+```
+
+and substituting `q1 = N1 / p1` gives a quadratic in `p1`:
+
+```
+b*p1² + (a*b - D)*p1 + a*N1 = 0
+```
+
+For the true `(a, b)`, the discriminant `Δ = (D − ab)² − 4ab·N1` is a **perfect square** and the root `p1 = (D − ab ± √Δ) / (2b)` is an integer dividing `N1`.
+
+```python
+from math import isqrt
+
+D = N2 - N1
+for a in range(2, 6000, 2):            # p2 - p1 (prime gap, even)
+    for b in range(2, 6000, 2):        # q2 - q1 (prime gap, even)
+        disc = (D - a*b)**2 - 4*a*b*N1
+        if disc <= 0:
+            continue
+        s = isqrt(disc)
+        if s*s != disc:
+            continue
+        for sign in (1, -1):
+            num = D - a*b + sign*s
+            if num % (2*b):
+                continue
+            p1 = num // (2*b)
+            if p1 > 1 and N1 % p1 == 0:      # MUST check divisibility!
+                a_ok, b_ok = a, b
+                break
+        else:
+            continue
+        break
+    else:
+        continue
+    break
+
+p1 = (D - a_ok*b_ok + isqrt((D - a_ok*b_ok)**2 - 4*a_ok*b_ok*N1)) // (2*b_ok)
+q1 = N1 // p1
+p2, q2 = p1 + a_ok, q1 + b_ok
+assert N1 == p1*q1 and N2 == p2*q2
+```
+
+Then decrypt each half normally:
+
+```python
+def dec(c, n, p, q, e):
+    d = pow(e, -1, (p-1)*(q-1))
+    return pow(c, d, n)
+
+m1 = dec(c1, N1, p1, q1, e1)
+m2 = dec(c2, N2, p2, q2, e2)
+flag = m1.to_bytes((m1.bit_length()+7)//8, "big") + m2.to_bytes((m2.bit_length()+7)//8, "big")
+```
+
+**Pitfalls:**
+- **Spurious perfect squares:** a square discriminant alone is NOT enough (e.g. a=6, b=1450 gave a square but non-integer root). Always check `num % (2*b) == 0` **and** `N1 % p1 == 0`.
+- **Prime gaps are even** — step `range(2, 6000, 2)`.
+- **Both signs:** `+√Δ` and `−√Δ`; test both.
+- If gaps are larger, widen the bound or use Coppersmith linearly-related primes; for small gaps brute force is milliseconds.
+- Works even when the two halves are encrypted under different `p2, q2` — factor N2 via the same `a, b`.
+
+**References:** DeltaLabs 2026 — Double Trouble (q351; a=58, b=150; flag `DELTA{tw0_pr1m3s_c4us3_d0ubl3_th3_tr0ubl3_rS4_fUn}`).

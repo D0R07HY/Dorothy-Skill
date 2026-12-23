@@ -20,6 +20,7 @@
 - [Introspective CRC via GF(2) Linear Algebra (Google CTF 2017)](#introspective-crc-via-gf2-linear-algebra-google-ctf-2017)
 - [Baby-Step Giant-Step for Sparse/Low Hamming Weight Exponents (SEC-T CTF 2017)](#baby-step-giant-step-for-sparselow-hamming-weight-exponents-sec-t-ctf-2017)
 - [Hensel's Lemma: Polynomial Root Lifting mod p^k (CONFidence CTF 2019 Teaser)](#hensels-lemma-polynomial-root-lifting-mod-pk-confidence-ctf-2019-teaser)
+- [Polynomial Evaluations mod Unknown N: Finite Differences + GCD + Lagrange (DeltaLabs 2026)](#polynomial-evaluations-mod-unknown-n-finite-differences--gcd--lagrange-deltalabs-2026)
 
 ---
 
@@ -1135,3 +1136,55 @@ flag_int = hensel_lift(pol, roots_p[0], p, k)
 ```
 
 **Key insight:** Any polynomial equation `P(x) ≡ 0 mod p^k` with `p` small and `p` not dividing `P'(root)` collapses to enumerating roots mod `p` (cheap) plus `k - 1` Newton-style lifts. Each lift requires *reducing intermediate values mod `p^(i+1)` at every step* -- Sage's naive `solve_right` or unreduced iteration grinds to a halt because `P(r)` grows as large integers. Works for any `N = p^k` or more generally `N = prod(p_i^{k_i})` by lifting each prime-power factor independently and recombining via CRT.
+
+---
+
+## Polynomial Evaluations mod Unknown N: Finite Differences + GCD + Lagrange (DeltaLabs 2026)
+
+**Pattern (The Unholy Polynomial):** Server generates `p, q = getPrime(512)`, `N = p*q`, random coefficients `c[0..d]` (`d = 17`), sets `c[0] = bytes_to_long(flag)`, and outputs `Y = [P(1), P(2), ..., P(25)]` where `P(x) = Σ c[i]·x^i mod N`. **N is never given.**
+
+**Key insight:** Over the integers, a degree-`d` polynomial has `Δ^(d+1) = 0`. Because the values are reduced mod N, every order-`(d+1)` finite difference is a **multiple of N**. The GCD of all such differences (orders `d+1 .. n-1`) reveals `N` (up to a small factor). Once N is known, Lagrange interpolation at `x = 0` over `Z_N` recovers `c[0]`.
+
+```python
+from math import gcd
+import re
+
+Y = [int(x) for x in re.findall(r"\d+", open("output.txt").read())]
+n = len(Y); xs = list(range(1, n + 1))     # P evaluated at x = 1..25
+d = 17                                      # polynomial degree from server source
+
+# 1) Build finite-difference tables over the integers
+row = Y[:]; tables = {}
+for order in range(n):
+    tables[order] = row[:]
+    row = [row[i+1] - row[i] for i in range(len(row) - 1)]
+
+# 2) GCD of all differences with order >= d+1  ->  N (or small multiple)
+g = 0
+for order in range(d + 1, n):
+    for v in tables[order]:
+        g = gcd(g, abs(v))
+N = g
+assert all(v % N == 0 for v in tables[d + 1])
+
+# 3) Lagrange interpolation at x = 0 mod N -> c[0]
+def inv_mod(a, m): return pow(a % m, -1, m)
+c0 = 0
+for i in range(n):
+    num = den = 1
+    for j in range(n):
+        if i == j: continue
+        num = (num * (-xs[j])) % N
+        den = (den * (xs[i] - xs[j])) % N
+    c0 = (c0 + (Y[i] % N) * num % N * inv_mod(den, N)) % N
+
+pt = c0.to_bytes((c0.bit_length() + 7) // 8, "big")
+print(pt)   # b'DELTA{...}'
+```
+
+**Notes / pitfalls:**
+- Degree from source matters: use `order >= d + 1`; including lower-order differences would poison the GCD with values not divisible by N.
+- `g` can be `N` or a small multiple `k·N`. If `g.bit_length()` looks too large, check earlier orders or test divisibility consistency; a 1024-bit N gives ~1023–1024 bits.
+- If `n` (number of points) is only `d+1` (18), there are NO extra differences to GCD — the challenge must give > `d+1` points (here 25).
+- Works for any modulus-reduced polynomial evaluation oracle; `c[0]` may be the flag or any target coefficient (interpolate at x=0 gives c[0] directly; for other coefficients build the full polynomial via Lagrange first).
+- Alternative after N is known: solve the Vandermonde linear system (see [exotic-crypto-2.md](exotic-crypto-2.md#polynomial-coefficient-recovery-via-vandermonde-linear-system-x-mas-2018)).

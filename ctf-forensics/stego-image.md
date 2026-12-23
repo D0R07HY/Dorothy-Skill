@@ -692,6 +692,8 @@ exiftool fixed.png | grep -Ei 'artist|comment|desc'
 
 **References:** Pragyan CTF 2019 — Magic PNGs, writeup 13833
 
+**DeltaLabs 2026 — Corrupted PNG (q972):** `image.png` is 112 bytes; signature is `89 50 4E 4A 0D 0A 1A 0A` (`J` instead of `G` at byte 3). Patch `d[3] = 0x47` → valid 1×1 PNG whose `tEXt` chunk is `flag\0DELTA{png_m4g1c_c0rrupt3d}`. Even when the image is tiny/1×1, dump ALL chunks (`tEXt` length 0x1f = keyword `flag`, value = flag) instead of only fixing the header.
+
 ---
 
 ## Combined-Channel LSB Bitstream over Flattened RGB (DeltaLabs 2026)
