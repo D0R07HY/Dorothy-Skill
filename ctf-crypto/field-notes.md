@@ -199,3 +199,6 @@ Divide-and-conquer SPN key recovery: attack each S-box position independently, i
 - **Chebyshev T_n mod prime (wavy):** recurrence `2·val·cur − prev` + huge n → matrix exponentiation of `[[2x,-1],[1,0]]`; XOR keystream cycles if ct longer than secret. See [advanced-math.md](advanced-math.md).
 
 - **Quadratic form stationary point (squares):** `H(x)=xᵀMx−2cᵀx` → `Mx=c (mod p)` → Gaussian elimination mod p → `bytes(x)` = flag. See [advanced-math.md](advanced-math.md).
+
+- **Franklin–Reiter with e=11 (Born for Polynomials):** c1=m^e, c2=(m+delta)^e mod N → `gcd(x^e−c1, (x+delta)^e−c2)` over Z_N gives linear factor → root m. Works for any small e (not only e=3).
+- **Vigenère known-prefix key recovery (Wiggernier):** flag format `DELTA{` vs ciphertext prefix → key = differences (`SECRET`); decrypt letters only, leave digits/underscore unchanged.
