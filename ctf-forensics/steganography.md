@@ -236,6 +236,32 @@ def fix_png_height(filename):
 
 **Key insight:** PNG stores image dimensions in the IHDR chunk with a CRC. If the height is reduced, data below the visible area is hidden but still present in IDAT chunks. Brute-forcing the height against the stored CRC reveals the correct dimensions. If the CRC was also modified, try increasing the height and recalculating the CRC.
 
+### Extra rows beyond IHDR height: detect from zlib length (DeltaLabs 2026 / FROM THEM?!CTF 2026 — kanye? / "FLAG?")
+
+**Signal:** a *valid* PNG (CRC fine, chunks normal) with no LSB/metadata hits. Compare the
+**decompressed IDAT size** with the expected raw size:
+`expected = height * (width * channels + 1)` (1 filter byte per row).
+
+```python
+import struct, zlib
+d = open('sigma.png', 'rb').read()
+# collect IDAT payloads in order ...
+raw = zlib.decompress(idat)
+w, h = 1080, 1080                       # from IHDR (8-bit RGB → 3 channels)
+expected = h * (w * 3 + 1)              # 3,500,280
+extra = len(raw) - expected             # 1,753,381 = 541 * 3241  ← 541 hidden rows!
+actual_h = len(raw) // (w * 3 + 1)      # 1621
+# Patch IHDR height + recompute IHDR CRC32 (bytes 12..28, CRC at 29..32)
+d = bytearray(d); d[20:24] = struct.pack('>I', actual_h)
+d[29:33] = struct.pack('>I', zlib.crc32(bytes(d[12:29])) & 0xffffffff)
+open('sigma_fixed.png', 'wb').write(bytes(d))   # opens as 1080×1621, hidden rows visible
+```
+
+**Key point:** this is the reverse of the H4ckIT trick — here the stored CRC is *correct* for the
+truncated height (so brute-forcing h against the stored CRC fails); the zlib size gives the real
+row count directly. Hidden rows usually hold a rendered text flag (e.g. DeltaLabs/THEM?!CTF 2026
+`THEM?!CTF{m4yb3_y0u_sh0uld_4lw4ys_tw34k_th3_png_f1l3_1ts3lf}`, bottom 541 black rows).
+
 ---
 
 ## PNG Chunk Reordering (0xFun 2026)
