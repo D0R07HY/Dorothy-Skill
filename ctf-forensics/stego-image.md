@@ -24,6 +24,7 @@ Techniques specific to hiding data in image formats (JPEG, PNG, BMP, GIF). For n
 - [Steghide Passphrase in JPEG Header Metadata (Saudi/Oman CTF 2019)](#steghide-passphrase-in-jpeg-header-metadata-saudioman-ctf-2019)
 - [Corrupted PNG Magic and Lowercase Chunk Repair (Pragyan CTF 2019)](#corrupted-png-magic-and-lowercase-chunk-repair-pragyan-ctf-2019)
 - [Combined-Channel LSB Bitstream over Flattened RGB (DeltaLabs 2026)](#combined-channel-lsb-bitstream-over-flattened-rgb-deltalabs-2026)
+- [Zeroed JPEG Magic Bytes — Repair with the sha256 Oracle (DeltaLabs 2026)](#zeroed-jpeg-magic-bytes--repair-with-the-sha256-oracle-deltalabs-2026)
 
 ---
 
@@ -721,4 +722,26 @@ print(re.search(r'DELTA\{[^}]*\}', s).group())
 The tell is when `zsteg`/channel-by-channel gives nothing but the image is lossless (PNG); flatten the pixel array and read it as bytes.
 
 **References:** DeltaLabs 2026 — ZZZ (`DELTA{zsteg_1s_d3f1n1t3ly_v3ry_fun}`)
+
+---
+
+## Zeroed JPEG Magic Bytes — Repair with the sha256 Oracle (DeltaLabs 2026)
+
+**Pattern:** "the image is broken, fix it" plus the **original sha256sum** in the prompt.
+A JPEG whose first bytes are `00 00 00 00 00 10 4A 46 49 46 ...` lost `FF D8 FF E0` (SOI + APP0)
+while the rest of the JFIF payload and the `FF D9` EOI are intact.
+
+```python
+import hashlib
+d = bytearray(open('steg_flag.jpg', 'rb').read())
+d[0:4] = bytes.fromhex('ffd8ffe0')        # SOI + APP0; try ffd8ffe1 (APP1) if it fails
+h = hashlib.sha256(bytes(d)).hexdigest()
+assert h == '<original hash from prompt>' # closed-loop check
+open('fixed.jpg', 'wb').write(bytes(d))   # restored image shows the flag text
+```
+
+**Key insight:** a provided original hash turns "guess the missing bytes" into a closed loop —
+flip candidate magic/segment bytes and check `sha256` until it matches. Then view the repaired image.
+
+**References:** DeltaLabs 2026 — Broken Image
 
