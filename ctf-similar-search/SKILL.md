@@ -173,5 +173,6 @@ Based on extracted content:
 4. **Review first**: Check search results before extracting
 5. **Extract selectively**: Only extract URLs that look relevant
 6. **Respect the 3-word limit**: For non-code queries, strip filler words and keep only the 3 most distinctive keywords
+7. **Check the challenge credit line**: a lab/CTF description often says "* Credits to <CTF> <year>" (e.g. DeltaLabs 2026 Glitch → "Credits to TJCTF 2026"). That names the source event — search `<source CTF> <challenge name> writeup` (or the prompt's distinctive phrase like "Do not resist the glitch") to land on public writeups for the original challenge. Confirmed on DeltaLabs 2026 "Glitch" (TJCTF 2026 original, resistor color-code flag `tjctf{D3S1GN+TECH_:)}`).
 
 $ARGUMENTS

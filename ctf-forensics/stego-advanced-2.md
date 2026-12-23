@@ -18,7 +18,7 @@ See also: [stego-advanced.md](stego-advanced.md) for audio steganography (FFT fr
 - [ANSI Escape Code Steganography in Network Capture (Square CTF 2017)](#ansi-escape-code-steganography-in-network-capture-square-ctf-2017)
 - [Pixel-Wise ECB Deduplication for Image Recovery (BackdoorCTF 2017)](#pixel-wise-ecb-deduplication-for-image-recovery-backdoorctf-2017)
 - [Multi-Color QR Code Binary Mapping Brute Force (STEM CTF 2019)](#multi-color-qr-code-binary-mapping-brute-force-stem-ctf-2019)
-- [Glitch Text Overlay with Periodic Tiles (DeltaLabs 2026 — lead)](#glitch-text-overlay-with-periodic-tiles-deltalabs-2026--lead)
+- [Resistor Color Code Band Steganography (DeltaLabs 2026 / TJCTF 2026 — Glitch)](#resistor-color-code-band-steganography-deltalabs-2026--tjctf-2026--glitch)
 
 ---
 
@@ -629,39 +629,84 @@ for bits in product([0, 1], repeat=len(palette)):
 
 ---
 
-## Glitch Text Overlay with Periodic Tiles (DeltaLabs 2026 — lead)
+## Resistor Color Code Band Steganography (DeltaLabs 2026 / TJCTF 2026 — Glitch)
 
-**Pattern (still unsolved, recorded as a lead):** a "glitched" rainbow image (e.g. `glitch.png`, 471×150)
-where the background is vertical hue stripes (`palette index == x mod 50`) and a text band sits on top.
-The text layer was drawn **repeated every 48 px** and each copy is glitch-shifted; the task expects `tjctf{...}`.
+**Pattern:** a "glitched" screenshot-like image made of flat horizontal color bands plus heavy
+grayscale speckle noise (~44% of pixels); the prompt says "Do not **resist** the glitch" — pun on
+**resistor**. The text is written in resistor color-code digits: each band is a digit 0–9, and
+two aligned bands side by side form a 2-digit decimal ASCII code.
 
-What worked to isolate the text layer:
-1. Background is constant down each column → per-column **mode color** is the background.
-2. Text pixels deviate from the mode → deviation mask = `abs(pixel - mode) > threshold`.
-3. Autocorrelation of the column-wise mask sum showed a clear period: **48 px** (`corr 0.87 at lag 48`).
-4. Fold tiles (`mask[:, 51+48k : 51+48(k+1)]` summed) shows the glyphs, but copies differ under the glitch.
+| Digit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Color | black | brown | red | orange | yellow | green | blue | violet/magenta | gray | white |
+
+Observed RGB palette in the DeltaLabs/TJCTF 2026 image (`glitch.png`, 1920×1080, PNG P-mode):
+brown `(84,24,9)`, red `(255,0,0)`, orange `(255,122,0)`, yellow `(255,229,0)`, green `(51,255,0)`,
+blue `(0,2,255)`, violet/magenta `(255,10,179)`, gray `(115,115,115)`, white `(255,255,255)`;
+black `(0,0,0)` is only used by the speckle noise.
+
+**Key tricks:**
+1. **Kill the speckle noise first.** Per-pixel noise hides the bands; a **downsample**
+   (`Image.resize((w//8, h//8), Image.BOX)`) or a **vertical median filter** collapses the noise
+   and leaves solid bands. A quick check: pixel-LSB/bitplane scans find *nothing* — this is not
+   a bit-level stego image.
+2. **Two aligned panels.** The left column of bands = **tens digit**, the right column =
+   **units digit**. Character cells are the row ranges where the **right** panel's color changes
+   (the left panel may stay the same color across several consecutive characters, e.g. two
+   letters starting with the same digit 6/7).
+3. **Noise splits bands.** A band may be broken by a few noise rows (e.g. 322–343 + 355–450);
+   treat runs of the same color separated by < ~15 rows as one band, and merge left-panel runs
+   with the right-panel runs by row overlap before pairing.
+4. Pair (left digit, right digit) per cell → `tens*10 + units` → `chr(...)`.
 
 ```python
 from PIL import Image
 import numpy as np
-from collections import Counter
 
 a = np.array(Image.open('glitch.png').convert('RGB'))
-band = a[60:82]
-mode = np.zeros((band.shape[1], 3), int)
-for x in range(band.shape[1]):
-    mode[x] = Counter(map(tuple, band[:, x])).most_common(1)[0][0]
-dev = (np.abs(band.astype(int) - mode[None, :, :]).sum(axis=2) > 25)
 
-col = dev.sum(axis=0)
-for p in range(30, 120):                       # find repeat period
-    c = np.corrcoef(col[:-p], col[p:])[0, 1]
-    if c > 0.8: print('period', p, round(c, 3))
+def bands(x0, x1, minh=10):              # dominant color of each row inside panel x0..x1
+    out, start, prev = [], 0, None
+    for y in range(a.shape[0]):
+        cols, cnt = np.unique(a[y, x0:x1].reshape(-1, 3), axis=0, return_counts=True)
+        c = tuple(int(v) for v in cols[cnt.argmax()])
+        if c != prev:
+            if prev is not None and y - start >= minh:
+                out.append((start, y - 1, prev))
+            start, prev = y, c
+    return out
+
+COLOR2DIGIT = {
+    (0,0,0):0, (84,24,9):1, (255,0,0):2, (255,122,0):3, (255,229,0):4,
+    (51,255,0):5, (0,2,255):6, (255,10,179):7, (115,115,115):8, (255,255,255):9,
+}
+
+def merge(bs, tol=15):                   # join same-color runs separated by noise rows
+    out = []
+    for s, e, c in bs:
+        if out and out[-1][2] == c and s - out[-1][1] <= tol:
+            out[-1] = (out[-1][0], e, c)
+        else:
+            out.append((s, e, c))
+    return out
+
+L = merge(bands(0, 520))                 # left panel  = tens
+R = merge(bands(520, 1580))              # right panel = units
+for rs, re_, rc in R:                    # each right-panel band = one character cell
+    lc = next(c for s, e, c in L if s <= rs and re_ <= e)   # enclosing left band
+    print(chr(COLOR2DIGIT[lc] * 10 + COLOR2DIGIT[rc]), end='')
+# -> D3S1GN+TECH_:)   =>  tjctf{D3S1GN+TECH_:)}
 ```
 
-**Next steps if resumed:** compare the per-tile hue-shift `delta = (bg_index - pixel_index) mod 50`
-(peaks at 1..12) — copies likely encode one bit/letter each; the per-tile glyph differences are the payload.
-The first tile cleanly reads `DELTA{`; 6–9 tiles span the width.
+**Check result:** the DeltaLabs image reads `D3S1GN+TECH_:)` (14 cells, rows 0–1050), flag
+`tjctf{D3S1GN+TECH_:)}` (accepted by lab.deltactf.site, +20).
 
-**References:** DeltaLabs 2026 — glitch (lead; flag format `tjctf{}`)
+**Tips for similar challenges:** the word "resist" (or a resistor drawing / Ω symbol) is the
+tell; images are "glitched" screenshots with two misaligned copies of the same text band
+(screenshot tear) — read column-wise between the two copies. Also check the challenge credit
+line ("* Credits to TJCTF 2026") — it identifies the source CTF so public writeups can confirm
+the intended reading.
+
+**References:** DeltaLabs 2026 — Glitch (TJCTF 2026 original, author pinebery); public writeups
+(e.g. z68d.github.io, yuri08-qa210.github.io) confirm the resistor color-code reading.
 
