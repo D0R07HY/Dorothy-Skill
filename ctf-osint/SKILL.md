@@ -45,6 +45,7 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 
 ## Additional Resources
 
+- [field-notes.md](field-notes.md) - One-line OSINT notes, including landmark building height/floors lookup via Google Lens + Wikipedia
 - [archaic-clue-decoding.md](archaic-clue-decoding.md) - Archaic/Thai clue vocabulary, species -> mountain identification, Wikidata elevation/prominence/coordinates lookups, rejected-answer recovery
 - [social-media.md](social-media.md) - Twitter/X (user IDs, Snowflake timestamps, syndication API, memory.lol, Wayback CDX), Tumblr (blog checks, post JSON, avatars), BlueSky search + API, Unicode homoglyph steganography, Discord API, username OSINT (namechk, whatsmyname, Osint Industries), username metadata mining (postal codes), platform false positives, multi-platform chains, Strava fitness route OSINT
 - [geolocation-and-media.md](geolocation-and-media.md) - Image analysis, reverse image search (including Baidu for China), Google Lens cropped region search, reflected/mirrored text reading, geolocation techniques (railroad signs, infrastructure maps, MGRS), Google Plus Codes, EXIF/metadata, hardware identification, newspaper archives, IP geolocation, Google Street View panorama matching, What3Words micro-landmark matching, Google Maps crowd-sourced photo verification, Overpass Turbo spatial queries, music-themed landmark geolocation with key encoding

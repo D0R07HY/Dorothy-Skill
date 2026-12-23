@@ -165,14 +165,11 @@ See [modern-ciphers.md](modern-ciphers.md) and [modern-ciphers-2.md](modern-ciph
 
 ## Diffie-Hellman Attacks
 
-- **Trivial g:** Try `g = 0, 1, p-1` and peer values `A = 0, 1, p-1, p` first; unvalidated range checks give known-constant secrets. See [dh-attacks.md](dh-attacks.md#trivial-generator-values-g--0-1-p-1).
-- **Pohlig-Hellman:** Factor `p-1`; smooth means full DLP via BSGS per subgroup + CRT. See [dh-attacks.md](dh-attacks.md#pohlig-hellman-when-p-1-is-smooth).
-- **Small-subgroup confinement / Lim-Lee:** Static key + composite `p-1` with small factors; send order-`r` element, brute `b mod r` via MAC/decrypt oracle, CRT across `r_i`. See [dh-attacks.md](dh-attacks.md#small-subgroup-confinement--lim-lee-static-key-recovery-via-crt).
-- **X25519 low-order:** Cofactor 8 + clamping means small-order `u` forces all-zero `K`; `u = 0, 1` always probe. Missing all-zero check = 1-2 query break. See [ecc-attacks.md](ecc-attacks.md#x25519-low-order-points--all-zero-check-rfc-7748).
+See [field-notes.md](field-notes.md#diffie-hellman-attacks) for one-line summaries: trivial `g` values, Pohlig-Hellman, small-subgroup confinement / Lim-Lee, and X25519 low-order points.
 
 ## RSA, ECC, Lattice, ZKP and Other Attacks
 
-One-liners for these topics are in [field-notes.md](field-notes.md): RSA Attacks; Elliptic Curve Attacks; Lattice / LWE Attacks; ZKP & Constraint Solving; Modern Cipher Attacks (Additional); Introspective CRC via GF(2) Linear Algebra; CBC Padding Oracle Attack; Bleichenbacher RSA Padding Oracle (ROBOT); Birthday Attack / Meet-in-the-Middle; CRC32 Collision-Based Signature Forgery (iCTF 2013); Blum-Goldwasser Bit-Extension Oracle (PlaidCTF 2013); Hash Length Extension Attack; Compression Oracle (CRIME-Style); RC4 Second-Byte Bias; RSA Multiplicative Homomorphism Signature Forgery; Common Patterns; C srand/rand Prediction via ctypes (L3akCTF 2024, MireaCTF); V8 XorShift128+ (Math.random) State Recovery; MT State Recovery from Float Outputs (PHD CTF Quals 2012); Chaotic PRNG (Logistic Map); SPN S-box Intersection Attack.
+One-liners for these topics are in [field-notes.md](field-notes.md): RSA Attacks; Elliptic Curve Attacks; Diffie-Hellman Attacks; Lattice / LWE Attacks; ZKP & Constraint Solving; Modern Cipher Attacks (Additional); Introspective CRC via GF(2) Linear Algebra; CBC Padding Oracle Attack; Bleichenbacher RSA Padding Oracle (ROBOT); Birthday Attack / Meet-in-the-Middle; CRC32 Collision-Based Signature Forgery (iCTF 2013); Blum-Goldwasser Bit-Extension Oracle (PlaidCTF 2013); Hash Length Extension Attack; Compression Oracle (CRIME-Style); RC4 Second-Byte Bias; RSA Multiplicative Homomorphism Signature Forgery; Common Patterns; C srand/rand Prediction via ctypes (L3akCTF 2024, MireaCTF); V8 XorShift128+ (Math.random) State Recovery; MT State Recovery from Float Outputs (PHD CTF Quals 2012); Chaotic PRNG (Logistic Map); SPN S-box Intersection Attack.
 
 ## Useful Tools
 
