@@ -236,3 +236,37 @@ Rules 1, 2 and 4 and the supporting conventions above stay unchanged.
 | --- | --- | --- | --- |
 | Normal (default) | write the write-up | allowed | allowed (per challenge) |
 | Competition ON | explain the human method in chat | out of bounds | forbidden |
+
+## Token, Context & API Round-Trip Optimization (STRICT)
+
+1. **Batch Shell Commands:** Never run trivial independent commands (`ls`, `file`,
+   `checksec`, `strings`) in separate tool calls. Combine them using `&&` or `;`
+   into a single shell execution. Prefer `&&` when a failure should stop the
+   batch; avoid huge output and do not batch interactive or state-dependent
+   steps.
+2. **Script Over Trial-and-Error:** For Crypto, Pwn, Web, or Reverse tasks, write
+   a single Python script to test multiple hypotheses/payloads in a loop rather
+   than sending one payload per turn. Respect rate limits, WAF/account lockouts,
+   and stateful targets; use Rule 6 when a step must be interactive.
+3. **One-Shot Skill Search (900+ Skills):** NEVER read full category folders or
+   open files one by one. First search `SKILLS_INDEX.tsv` with `rg -i -n`
+   (fallback: `grep -Rin` if `rg` is unavailable), or run a single `rg -i -n`
+   search inside the target `ctf-*` folder **and** `Dorothy-Hex-Skill/` when the
+   category is unknown. The index covers core skills, core topic files, and
+   `Dorothy-Hex-Skill` `SKILL.md` files.
+4. **Batch Read Exact Sections:** Start with the top 2–3 matching skill files
+   and read only the relevant sections or lines (using `sed`/`awk`/`head` or
+   equivalent) in ONE shell command. Expand to more matches or read the full
+   file when the challenge is ambiguous or cross-category — do not sacrifice
+   correctness to stay within 2–3 files. Never truncate code blocks or
+   prerequisite sections.
+5. **Batch Post-CTF Skill Updates:** After solving a challenge and
+   adding/updating new skills, write all files in one turn, run
+   `python3 scripts/rebuild_index.py` (or the bundled Python executable if
+   `python3` is unavailable), and stage only explicit paths
+   (`git add <paths>`). Never use `git add -A` (it can stage `challenges/`).
+   Commit locally, run tests, and wait for explicit user confirmation before
+   `git push`; do not auto-push.
+6. **Adapt When Needed:** If a step genuinely depends on the previous command's
+   output (interactive exploitation, unexpected crash, stateful service), run it
+   separately. Never sacrifice correctness just to save one turn.
