@@ -723,3 +723,23 @@ tone blocks ~1540/1900/2234 Hz). Instead of an SSTV decoder:
 
 - Flag: `DELTA{r0b0t_1s_pr0b4bly_34sy??}`.
 - Detection: horizontal banding in spectrogram + sync tone; no exact SSTV mode needed.
+
+## GEGL whirl-pinch exact inverse — GIMP Whirl-and-Pinch (DeltaLabs 2026 — invisible-ink / TJCTF 2026)
+
+GIMP Ripple/Whirl-style distortion from GIMP PNG (`Created with GIMP`, sRGB ICC) = GEGL
+`gegl:whirl-pinch` (`operations/common-gpl3+/whirl-pinch.c`, `calc_undistorted_coords`):
+
+```
+center (W/2, H/2);  scale_x = 1.0;  scale_y = W/H  (aspect ratio! elliptical in pixel coords)
+radius = max(cx, cy)   (scaled space);  pinch = 0 for whirl only
+dx=(x-cx)*scale_x; dy=(y-cy)*scale_y
+dist = sqrt(dx²+dy²)/radius
+ang  = whirl_rad * (1 - dist)²
+factor = sin(pi/2*dist)^(-pinch)          # skip for pinch=0
+src = rotate(dx*factor, dy*factor by ang) / scale + center
+```
+- Inverse (for each destination pixel at polar (rho, phi) in scaled space): sample distorted image at
+  `angle = phi - whirl_rad*(1-dist)²` (rho preserved for pinch=0).
+- Sweep whirl angles (e.g. -720..720 step 30) and score row-projection sharpness → peak at 268–270°.
+- Whirl +270° in GEGL convention ≈ GIMP UI `-270°`.
+- Flag read: `tjctf{p0lygl0t_f1les_4r3_50_c00l}`.

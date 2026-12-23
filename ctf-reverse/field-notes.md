@@ -377,3 +377,10 @@ Fork/pipe IPC where parent writes data and exits, child reads and continues. Rea
 - **Magic mutation / byte shift:** `\x7fELK` (K→F) + `0x20→0x00` (remoose); global byte shift −0x1d from `9c626963` → ELF (rotated); Mach-O `__const` repeating-key XOR with 17-char password → rotated PNG (polaroid). See [patterns-ctf-4.md](patterns-ctf-4.md).
 
 - **PE recurrence check (Sable Keys):** per-index check `table[i] == (19*prev + c*(31+7*i) + i²) mod 251`; invert sequentially mod prime; `mul 0x828cbfbf; shr 39` = /251 magic. See [patterns-ctf-4.md](patterns-ctf-4.md).
+
+- **Multi-layer text encoder (Ancient Artifact):** Base64 → ROT13 → 3-digit decimal → Greek digit substitution (α–κ). See [patterns-ctf-4.md](patterns-ctf-4.md).
+- **Invertible byte-transform checker (average flag checker):** xor idx const → +7i → rol3 → ×29 → xor 0xa5 → permute; invert step by step. See [patterns-ctf-4.md](patterns-ctf-4.md).
+- **XTEA checker (Checking Flags):** delta 0x9e3779b9 / 32 rounds / 4 key dwords / 4 blocks of 8 B. See [patterns-ctf-4.md](patterns-ctf-4.md).
+- **Permutation-table verifier with decoy notes (Lisan Switchboard):** `T[(S[i&31]^tok[i])+31+17i]==tgt[i]`, invert via invT. See [patterns-ctf-4.md](patterns-ctf-4.md).
+- **4-byte-instr bytecode VM (Very Tuff Engineering):** imm16=b|c<<8; invert S-box/add/xor rounds; emulate to verify. See [patterns-ctf-4.md](patterns-ctf-4.md).
+- **Seed-chained encrypted VM blocks (GHOST):** brute flag byte via next-block magic 0x47485354. See [patterns-ctf-4.md](patterns-ctf-4.md).

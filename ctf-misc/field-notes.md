@@ -175,3 +175,15 @@ Google Forms embeds the whole form schema (including the confirmation message te
 `curl -sL <forms.gle short link>` → grep `DELTA{` / `FLAG`; the "Thank you" text contained
 `FLAG: DELTA{th4nks_f0r_th3_f33db4ck!}`. Challenge points to a Google Form → fetch the HTML
 and grep flag regexes first; no need to actually submit the form.
+
+## ZipCrypto wordlist crack in pure Python + even-index LSB (DeltaLabs 2026 — monke thinkin)
+
+PNG with appended ZipCrypto ZIP (entry deflate). Without john/fcrackzip, write a tiny Python
+cracker: standard ZipCrypto keys (k0,k1,k2; crc32 table, `k1=(k1+(k0&0xff))*134775813+1`,
+`k2=(k2>>8)^T[(k2^(k1>>24))&0xff]`), decrypt the 12-byte encryption header, compare byte 11 to
+`(flag_bits&8) ? (raw_time>>8)&0xff : (CRC>>24)&0xff`; on a hit decrypt only a 512-byte prefix and
+`zlib.decompressobj(-15)` it (verifies; full 731KB decrypt per hit is too slow ~54k false hits).
+~95k pwd/s in Python; rockyou hit at line 157325: `monkeybusiness`.
+Then: RGB stream → take LSB of EVEN indices only (`values[::2]`) → pack bits → base64 →
+`BtSCTF{m0nk3y_d3v1s3d_4_pl4n}`. Lesson: "even index LSB" variants are a real pattern — always
+try `values[::2]`/`[1::2]` LSB streams when plain LSB is empty.

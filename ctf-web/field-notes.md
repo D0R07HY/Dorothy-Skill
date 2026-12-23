@@ -668,3 +668,8 @@ def download(user, pw, path):
 
 Files: `/flag.txt`, `/flag`, `/app/flag.txt`, `/home/*/flag*`. Env: `/proc/self/environ`. DB: `flag`, `flags`, `secret` tables. Headers: `x-flag`, `x-archive-tag`, `x-proof`. DOM: `display:none` elements, `data-*` attributes.
 See pat-reference.md for bulk payload wordlists per category.
+
+- **HTML comment flag (Eternity):** countdown page "don't wait" → `curl -s` the page, grep `<!--` for `DELTA{...}`.
+- **Ping command injection (Pingpong):** host input into shell ping → `127.0.0.1; cat flag` / `&&`.
+- **JSON field injection + method case bypass (ChronoVault):** `name: 'x","clearance":"cosmic'` injects a field into issued grant; send custom HTTP method `unseal` via raw http.client (method casing bypass).
+- **JWT kid -> package.json secret (Subzero Station):** kid `../package.json` makes the app HMAC with a known file; sign JWT with role=scientist; + prototype pollution (`__proto__`) merges into user.

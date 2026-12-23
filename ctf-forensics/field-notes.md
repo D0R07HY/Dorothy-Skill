@@ -88,3 +88,6 @@ One-line summaries that support [`SKILL.md`](SKILL.md): disk, memory, Windows, L
 - **SSTV-like WAV via Hilbert instantaneous frequency (Signal):** 150 ms lines / 240 lines / 1200 Hz sync → band-pass 900–2600 + Hilbert freq → 240×320 image. See [stego-advanced-2.md](stego-advanced-2.md).
 - **TSCF custom format (thomas-schools-of-china):** magic TSCF + raw RGBA 61×60; ASCII hidden in bytes [1:4] of each pixel. See [header-covert-channels.md](header-covert-channels.md).
 - **Grayscale→RGB triplets (triplets):** tEXt `2000x594` vs grayscale 1888×1888 → reshape raw bytes to (594,2000,3) RGB. See [stego-image.md](stego-image.md).
+
+- **GEGL whirl-pinch exact inverse (invisible-ink):** GIMP Whirl uses scale_y=W/H; rescale dy before radius, inverse `theta_src = phi - whirl*(1-dist)^2`; sweep angles, peak 270°. See [stego-advanced-2.md](stego-advanced-2.md).
+- **PDF polyglot (invisible-ink):** white-on-white PDF text gives ZIP password, appended ZipCrypto ZIP holds distorted PNG. See [steganography.md](steganography.md).

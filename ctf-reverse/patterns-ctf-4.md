@@ -324,3 +324,25 @@ constant delta across all 4 magic bytes → global byte shift; 0x20-filled zero 
   `mul 0x828cbfbf; shr 39` = unsigned /251 magic → modulus 251. Solve sequentially:
   `input[i] = (table[i] - 19*prev - i*i) * inv(31+7*i) mod 251`. Decoy branch `argc==31337`
   prints a fake flag. Flag `0xV01D{sable_keys_turn_only_after_midnight}`.
+
+- **Ancient Artifact (DeltaLabs 2026, q256)**: `encoder` = Base64 → ROT13 → each char as `%03d`
+  decimal → digits 0–9 replaced by Greek letters `αβγδεζηθικ` (2-byte UTF-8); output wrapped
+  `起 … 止`. Invert: filter Greek → digits → 3-digit ASCII → rot13 → b64decode.
+- **average flag checker (DeltaLabs 2026, q262)**: 40-byte chain
+  `a=p^(i+0x3a); b=a+7i; c=rol8(b,3); d=c*29; e=d^0xa5; f=e[perm[i]]` compare target.
+  Invert with perm⁻¹, `pow(29,-1,256)`, ror8, minus 7i, xor.
+- **Checking Flags (DeltaLabs 2026, q377)**: XTEA signature `delta=0x9e3779b9`, 32 rounds,
+  key = {0x1337c0de,0xdeadbeef,0xcafebabe,0x12345678}; strlen 32 = 4 blocks of 8 B.
+  Decrypt blocks (sum starts delta*32, subtract delta before each pair) → flag.
+- **Lisan Switchboard (DeltaLabs 2026, q382; 0xV01D)**: decoy flag strings + decoy notes;
+  real check: `base=31+17*i; idx=((S[i&31]^tok[i])+base)&0xff; T[idx]==tgt[i]` (len 48).
+  T is a 256 permutation → `idx=invT[tgt[i]]`, `tok[i]=(idx-base)^S[i&31]`.
+- **Very Tuff Engineering (DeltaLabs 2026, q385)**: custom VM, instr = 4 B `[op,a,b,c]`,
+  `imm16 = b | c<<8`, 16 opcodes (MOVI/MOV/LOAD/STORE/ADD/SUB/MUL/XOR/CMP/JMP/JNZ/JZ/HALT/
+  Wrong/Correct); 3857 instr straight-line: S-box (256) + 4 rounds of XOR→S-box→forward add
+  chain→backward xor chain; invert rounds from 32-byte target; verify with Python emulator.
+- **GHOST (DeltaLabs 2026, q391)**: ptrace(TRACEME) anti-debug + clock_gettime delta check;
+  27 encrypted blocks (magic 0x47485354 "TSHG", block idx) each decrypt via seed
+  (`seed=(seed-0x61c88647)^...`, murmur hash). Block i runs a stack VM that reads one flag
+  byte (opcode 15), transforms, emits next seed (opcode 16). Brute each byte c∈0..255 and
+  require next block magic/index/n_instr → unique; block 26 checks stack top 0x1337c0de.

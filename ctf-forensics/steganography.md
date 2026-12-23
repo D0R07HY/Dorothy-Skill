@@ -729,3 +729,28 @@ SVG contains a visible graphic plus a second `<g>` element with extremely small 
 ```
 
 **Key insight:** SVG coordinates with many decimal places hide micro-scale drawings invisible at normal zoom. Check for `<g>` elements with coordinate values that cluster in a tiny range. The fractional parts of the coordinates define the hidden image. Scale up by 100-1000x and translate to the cluster center to reveal. When SVG file size is unexpectedly large for the visible content, inspect coordinate precision in `<path>`, `<line>`, or `<g>` elements.
+
+## PDF Polyglot: White-on-White Text + Appended ZIP (DeltaLabs 2026 — invisible-ink / TJCTF 2026)
+
+PDF that is also a ZIP (appended archive after %%EOF, at a fixed offset). Invisible text
+(white on white, `pdftotext`/pypdf still extracts it) hides the ZIP password:
+
+- `pdftotext chall.pdf -` → poem + "Ok fine here's the password: DBf8nEBgwRhZ"
+- carve ZIP from `PK` (e.g. offset 0x7AE8) → `unzip -P DBf8nEBgwRhZ` → `original_distorted.png`
+- The image is a GIMP whirl-pinch distort → see [stego-advanced-2.md](stego-advanced-2.md) for exact inverse.
+- Signature of Polyglot: PDF tail contains PK or other magic; check `tail -c 64 file.pdf | xxd`.
+
+## Steghide payload + stegseek wordlist crack (DeltaLabs 2026 — Hidden Files)
+
+Clean JPEG (no APPn/COM/tail, DCT negatives for JSteg/F5) that still has a steghide payload:
+`steghide info file.jpg` reports capacity but empty passphrase fails. Use StegSeek (Windows port
+exists: ArgeliusLabs/stegseek-windows):
+
+```bash
+stegseek --seed file.jpg              # finds seed 9a953f4a -> confirms steghide payload (rijndael-128 CBC)
+stegseek --crack file.jpg rockyou.txt -xf out.bin   # passphrase DASHNEO in ~1 s
+xxd out.bin   # DELTA{s3cr3t_0r_s33_st3gs?}
+```
+
+- `--seed` confirms there is a payload before wasting time; `--crack` tries the wordlist.
+- Check byte / capacity hints: steghide stores original filename too.
