@@ -21,6 +21,7 @@
 - [SQLite Serial-Type Byte Forensics (RITSEC 2018)](#sqlite-serial-type-byte-forensics-ritsec-2018)
 - [Recursive Binwalk Chain PNG->PDF->DOCX->PNG->Base64 (TAMUctf 2019)](#recursive-binwalk-chain-png-pdf-docx-png-base64-tamuctf-2019)
 - [Regex-Password Nested Zip Chain with exrex (UTCTF 2019)](#regex-password-nested-zip-chain-with-exrex-utctf-2019)
+- [Chrome Partial Download (.crdownload / CRDL) → Carve ZIP Local File Headers (DeltaLabs 2026 — unfinished-file)](#chrome-partial-download-crdownload--crdl--carve-zip-local-file-headers-deltalabs-2026--unfinished-file)
 - [See Also](#see-also)
 
 ---
@@ -690,6 +691,45 @@ for i in range(10000):
 **Key insight:** When a zip's password is described by a regex, don't brute ASCII — use `exrex` to enumerate only matching strings (often just a handful of candidates per layer). Automate the extract-read-hint-repeat cycle; 1000 layers finish in seconds because the search space per layer is tiny.
 
 **References:** UTCTF 2019 — Regular Zips, writeups 13951 and 13861
+
+---
+
+## Chrome Partial Download (.crdownload / CRDL) → Carve ZIP Local File Headers (DeltaLabs 2026 — unfinished-file)
+
+**Pattern:** A 463-byte `secret_archive.zip.crdownload` starts with `CRDL`, not `PK`:
+`CRDL` + uint32 version(1) + uint64 total_size(1131) + uint16 url_len(38) +
+URL `https://example.com/secret_archive.zip`. After the header, a **truncated ZIP** starts at
+some offset (here 0x100) with `PK\x03\x04` local file headers; the central directory is cut off,
+so `unzip` fails — parse the local headers manually.
+
+```python
+import struct
+b = open('secret_archive.zip.crdownload', 'rb').read()
+i = 0
+while True:
+    j = b.find(b'PK\x03\x04', i)
+    if j < 0:
+        break
+    nl, el = struct.unpack('<HH', b[j+26:j+30])
+    csize, us = struct.unpack('<II', b[j+18:j+26])
+    name = b[j+30:j+30+nl]
+    data = b[j+30+nl+el:j+30+nl+el+csize]
+    print(name, len(data), data[:40])
+    i = j + 4
+```
+
+Here the local headers are `readme.txt` ("This file is incomplete. Keep looking...\n") and
+`hidden/.flagdata` (47 B) — XOR every byte with `0x42` (hint region contains `XORHINT:`; padding
+0x00 becomes `B` after XOR) → `tjctf{n3v3r_l3t_0ther_p30ple_t0uch_ur_c0mputer}`.
+
+**Key points:**
+- `.crdownload` (Chrome) starts with `CRDL`: total size field tells you the file is incomplete.
+- A ZIP truncated mid-central-directory is still recoverable: local file headers have
+  sizes/names and stored (method 0) data is plaintext.
+- Look for XOR hints / single-byte XOR padding to recover the key.
+
+**Detection:** `.crdownload` attachment, `CRDL` magic; `unzip` says missing central directory
+or cannot find end-of-central-directory.
 
 ---
 

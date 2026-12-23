@@ -21,6 +21,7 @@
 - [VBA Macro Forensics - Excel Cell Data to ELF Binary (Sharif CTF 2016)](#vba-macro-forensics---excel-cell-data-to-elf-binary-sharif-ctf-2016)
 - [Ethereum / Blockchain Transaction Tracing (Defenit CTF 2020)](#ethereum--blockchain-transaction-tracing-defenit-ctf-2020)
 - [Python In-Memory Source Recovery via pyrasite (Insomni'hack 2017)](#python-in-memory-source-recovery-via-pyrasite-insomnihack-2017)
+- [Blind SQLi Exfil from Access Log via Response Size (DeltaLabs 2026 — LOG LOG LOG)](#blind-sqli-exfil-from-access-log-via-response-size-deltalabs-2026--log-log-log)
 
 ---
 
@@ -510,3 +511,37 @@ print(globals())  # May contain flags, keys, etc.
 **Key insight:** `pyrasite` injects a Python shell into a running process via `ptrace`. All code objects and global variables remain in memory even after the source file is deleted. `uncompyle6` decompiles `__code__` objects back to readable Python source (call `uncompyle6.main.decompile(code_obj, sys.version_info[:3], out)`; `decompile(co, bytecode_version, out)` per 3.9.3 source). For Python 3.9+ processes, use [`pycdc`](https://github.com/zrax/pycdc) instead (`pycdc` operates on `.pyc` files — write code objects to disk with `marshal.dump` first).
 
 **Detection:** Challenge provides access to a running system where a Python process is active but the `.py` source file has been deleted. `ls -l /proc/<PID>/exe` shows the Python interpreter; `/proc/<PID>/fd/` may still reference the deleted file. Check `ptrace` permissions (`/proc/sys/kernel/yama/ptrace_scope`).
+
+---
+
+## Blind SQLi Exfil from Access Log via Response Size (DeltaLabs 2026 — LOG LOG LOG)
+
+**Pattern:** `access.log` has hundreds of 200-status requests with encoded SQLi in the query string:
+`GET /products.php?id=1%20AND%20(SELECT%20ascii(substring(flag,1,1))%20FROM%20flags)%3E79`
+(URL-encoded `>` is `%3E`). All return status 200 — the **body size** is the boolean oracle.
+
+```python
+import re
+pos = {}
+for line in open('access.log', encoding='utf-8', errors='replace'):
+    m = re.search(r'substring\(flag,(\d+),1\)\)%20FROM%20flags\)%3E(\d+)', line)
+    if not m:
+        continue
+    size = int(re.search(r'" \d{3} (\d+) ', line).group(1))   # 512=TRUE, 480=FALSE
+    pos.setdefault(int(m.group(1)), []).append((int(m.group(2)), size))
+
+out = {}
+for p in sorted(pos):
+    max_true = max(th for th, s in pos[p] if s == 512)  # char > max_true
+    out[p] = max_true + 1                               # == min FALSE threshold
+print(''.join(chr(out[p]) for p in sorted(out)))
+```
+
+**Key points:**
+- Identify the attack first: group by IP/path; scanner 404s (`/admin`, `/.git`, …) are noise.
+- Query is a binary search `char > X`: the real char is `min(threshold with FALSE)` = `max(TRUE) + 1`.
+- Check `content-length` / body size per line, not just status code.
+
+**Detection:** `access.log` / `server.log` with `substring(...)`/`ascii(...)`/`>NN` in query strings; equal status codes but two distinct response sizes.
+
+**Reference:** DeltaLabs 2026 — LOG LOG LOG (q365), flag `DELTA{L0g_An4ly515_D3ft_H4nd}`.
