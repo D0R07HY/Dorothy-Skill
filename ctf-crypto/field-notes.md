@@ -195,3 +195,5 @@ See [prng.md](prng.md#logistic-map--chaotic-prng-seed-recovery-bypass-ctf-2025) 
 
 Divide-and-conquer SPN key recovery: attack each S-box position independently, intersect valid key candidates across multiple plaintext-ciphertext pairs. Reduces exponential key space to independent sub-key searches. See [modern-ciphers-3.md](modern-ciphers-3.md#spn-cipher-partial-key-recovery-via-s-box-intersection-sharifctf-7-2016).
 - **ECDSA timing → HNP (Minerva):** `trace.csv` with `elapsed_ns`; fast sigs = short nonces → HNP lattice (Kannan embedding + LLL) → d → SHA-256 counter-mode XOR. See [ecc-attacks.md](ecc-attacks.md).
+
+- **Chebyshev T_n mod prime (wavy):** recurrence `2·val·cur − prev` + huge n → matrix exponentiation of `[[2x,-1],[1,0]]`; XOR keystream cycles if ct longer than secret. See [advanced-math.md](advanced-math.md).

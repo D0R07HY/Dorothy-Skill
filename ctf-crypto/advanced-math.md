@@ -1188,3 +1188,29 @@ print(pt)   # b'DELTA{...}'
 - If `n` (number of points) is only `d+1` (18), there are NO extra differences to GCD — the challenge must give > `d+1` points (here 25).
 - Works for any modulus-reduced polynomial evaluation oracle; `c[0]` may be the flag or any target coefficient (interpolate at x=0 gives c[0] directly; for other coefficients build the full polynomial via Lagrange first).
 - Alternative after N is known: solve the Vandermonde linear system (see [exotic-crypto-2.md](exotic-crypto-2.md#polynomial-coefficient-recovery-via-vandermonde-linear-system-x-mas-2018)).
+
+## Chebyshev Polynomial Recurrence mod Prime → 2×2 Matrix Exponentiation (DeltaLabs 2026 — wavy)
+
+- Given `prev, cur = 1, val; new = (2*val*cur - prev) % M` repeated `key-1` times → this is Chebyshev `T_key(val) mod M` (kind 1: `T_0=1, T_1=x, T_{n+1}=2x·T_n−T_{n−1}`).
+- `M = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f` = secp256k1 prime. `key = 10**25` → never loop; use `[[2x,-1],[1,0]]^(n-1) · [x,1]^T` via matrix exponentiation O(log n).
+- Title clue: "wavy" = cosine/Chebyshev graph. Broken decode script bugs: `("flag.enc").read_bytes()` needs `Path(...)`, and XOR must **cycle** when ct (35 B) > secret (32 B).
+- Solver:
+```python
+def mat_mul(A,B,p):
+    a,b,c,d=A; e,f,g,h=B
+    return ((a*e+b*g)%p,(a*f+b*h)%p,(c*e+d*g)%p,(c*f+d*h)%p)
+def mat_pow(A,k,p):
+    R=(1,0,0,1)
+    while k:
+        if k&1: R=mat_mul(R,A,p)
+        A=mat_mul(A,A,p); k>>=1
+    return R
+def cheb_T(x,n,p):
+    if n==0: return 1%p
+    if n==1: return x%p
+    a,b,_,_=mat_pow(((2*x)%p,(-1)%p,1,0),n-1,p)
+    return (a*x+b)%p
+flag=Path('flag.enc').read_bytes(); k=long_to_bytes(cheb_T(0x1337C0DE,10**25,M))
+print(bytes(flag[i]^k[i%len(k)] for i in range(len(flag))))
+```
+- Flag: `tjctf{ch3bysh3v_p0lyn0m1!l_676767}`

@@ -123,3 +123,20 @@ When a header-channel challenge is suspected, test every candidate carrier in or
 Brute-force helpers that paid off: try base transforms (XOR with 1-byte key scan, add/sub, bit reverse, nibble swap, ASCII offset ±95/±128) and score the result with printable-ratio or a regex `[A-Z]+CTF\{`.
 
 **Do not stop at `strings`.** Decoys are *designed* to be found by `strings`; the real flag was the one you had to reconstruct.
+
+## PNG IHDR compression-method byte covert channel (DeltaLabs 2026 — check-the-fine-print)
+
+- PNG signature shows a ZIP trailer after `IEND` → 248 tiny 19×9 PNGs that merely draw their own index 1..248 (pure misdirection).
+- Real channel: IHDR body byte at file offset **26** = compression method. Valid PNG must be `0`; here it is `0` or `1` → 1 covert bit per file.
+- 248 files × 1 bit = 31 bytes = flag length; read bits in sorted filename order, MSB-first.
+```python
+raw=open('logo.png','rb').read(); zf=zipfile.ZipFile(io.BytesIO(raw[raw.find(b'IEND')+8:]))
+bits=[zf.read(n)[26] for n in sorted(zf.namelist())]
+out=bytearray(); 
+for i in range(0,len(bits),8):
+    b=0
+    for bit in bits[i:i+8]: b=(b<<1)|bit
+    out.append(b)
+print(out.decode())
+```
+- Flag: `tjctf{wow_you_actually_read_it}`. Detection: compare IHDR bodies across a set of PNGs → >1 unique compression byte (or any non-zero).

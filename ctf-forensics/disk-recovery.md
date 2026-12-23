@@ -737,3 +737,10 @@ or cannot find end-of-central-directory.
 
 - [disk-and-memory.md](disk-and-memory.md) - Core disk/memory forensics (Volatility, disk image analysis, VM/OVA/VMDK, VMware snapshots, coredumps, KAPE triage, PowerShell ransomware, Android/Docker/cloud forensics, BSON reconstruction, TrueCrypt/VeraCrypt mounting)
 - [disk-advanced.md](disk-advanced.md) - Advanced disk and memory techniques (deleted partitions, ZFS forensics, GPT GUID encoding, VMDK sparse parsing, memory dump string carving, ransomware key recovery, WordPerfect macro XOR, minidump ISO 9660 recovery, APFS snapshots, RAID 5 XOR recovery)
+
+## ZipCrypto known-plaintext → bkcrack (DeltaLabs 2026 — skeleton)
+
+- `$pkzip2$` zip2john hash: field 2 = `2` (full ciphertext embedded), field 3 = `0` (**STORED**), field 6 = CRC, long field = 300-byte ciphertext hex.
+- STORED means PNG magic 16 B is at ct offset 0: `89 50 4E 47 0D 0A 1A 0A 00 00 00 0D 49 48 44 52`.
+- `bkcrack -c cipher.bin -p plain.bin -o 0` → internal keys (X,Y,Z) `c639d1ca b1fd3d6c 25bb9b08`; then `bkcrack -k <keys> -c cipher.bin -d flag.png` → 220×20 1-bit PNG with flag `tjctf{1ts_4ll_ab0ut_th3_keys}`.
+- "skeleton key" hint = ZipCrypto internal keys; no password needed. Stock John/rockyou may fail → don't get stuck on cracking, go known-plaintext.
