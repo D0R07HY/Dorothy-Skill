@@ -220,8 +220,18 @@ for a, b in runs:                                  # each glyph
 ```
 
 This rendered `S I X _ S E V E N` (9 glyphs, 5×7). The challenge then asked for
-`DELTA{md5{...}}`, so the visible word is only an intermediate — feed it into whatever
-the prompt specifies (md5 / hash / next layer).
+`DELTA{md5{...}}`. The working answer was the **md5 hex of the visible word** inside `DELTA{}`,
+not a literal `md5{...}` wrapper:
+
+```python
+import hashlib
+h = hashlib.md5(b"SIX_SEVEN").hexdigest()   # f5d4b7d4d1529c70bcf9f24af75f5ba1
+flag = f"DELTA{{{h}}}"                      # DELTA{f5d4b7d4d1529c70bcf9f24af75f5ba1}
+```
+
+`DELTA{md5{SIX_SEVEN}}` and `DELTA{md5{<hex>}}` were both rejected — the format hint describes
+"apply md5 to the content, put the digest inside DELTA{}". When a format hint mentions a hash
+function, submit `FLAG{<hash of the payload>}` (and keep the raw-text variants as fallbacks).
 
 **Key insight:** a "minimum distance < r²" formula is just a classification rule for
 plotting the point cloud; the data is drawn text, not math.

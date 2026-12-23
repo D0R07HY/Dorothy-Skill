@@ -513,3 +513,9 @@ print(st, body)        # 200 {"correct":true,"message":"Correct! +20 points"}
 **Key insight:** when a lab has no CTFd fingerprint, read the JS bundle for endpoint strings,
 try the `/api` prefix, and verify guesses by submitting — the response `correct` field is the oracle.
 Never write account credentials into writeups or notes.
+
+**Artifact → question mapping (hash check):** before solving a local file, download the question's
+attachment (`GET /api/questions/{id}` → `attachments[].url`) and compare `md5` against local files.
+A local file with a similar name may belong to a *different* question (DeltaLabs 2026:
+local `holy_shit.png` looked like `glitch.png` but was actually the attachment of **Sighting**;
+`glitch.png` was a 1.1 MB 1920×1080 image). Matching by hash avoided solving the wrong challenge.
