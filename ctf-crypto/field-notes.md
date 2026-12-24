@@ -210,3 +210,5 @@ Divide-and-conquer SPN key recovery: attack each S-box position independently, i
 
 - **Franklin–Reiter with e=11 (Born for Polynomials):** c1=m^e, c2=(m+delta)^e mod N → `gcd(x^e−c1, (x+delta)^e−c2)` over Z_N gives linear factor → root m. Works for any small e (not only e=3).
 - **Vigenère known-prefix key recovery (Wiggernier):** flag format `DELTA{` vs ciphertext prefix → key = differences (`SECRET`); decrypt letters only, leave digits/underscore unchanged.
+
+- **RSA e=3, gcd(3,phi)=3 + m>n (Are Aes Ae):** factor n; c has 27 cube roots mod n (CRT); if flag longer than n (e.g. 21 B > 16 B n) then m = root + k*n; use known flag prefix + length L to pin k = floor(m/n); verify pow(m,3,n)==c. See [rsa-attacks.md](rsa-attacks.md).
