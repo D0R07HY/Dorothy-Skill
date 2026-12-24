@@ -119,6 +119,14 @@ privilege-escalation edge → access secret/flag storage or a workload identity.
   mounts, `CAP_SYS_ADMIN`, mounted `docker.sock`/`containerd.sock`, and
   `/proc/1/root` host access; check for `runc`/kernel escape CVEs only when
   version evidence supports it.
+- ingress-nginx admission controller RCE (CVE-2025-1974, IngressNightmare):
+  affected ingress-nginx versions through 1.11.4 and 1.12.0; a crafted
+  AdmissionReview/Ingress annotation can inject nginx configuration and load an
+  attacker-controlled shared object through a `/proc/<pid>/fd/<fd>` path,
+  yielding controller code execution and access to cluster-wide Secrets via the
+  default service account. Related chain CVEs: CVE-2025-1097, CVE-2025-1098,
+  CVE-2025-24514. Check the Kubernetes/ingress-nginx advisory for fixed versions
+  and verify pod-network reachability before testing.
 - Kubelet: unauthenticated `10250` endpoints (`/pods`, `/run`, `/exec/`),
   `10255` read-only, certificates; etcd `2379` with client certs or no auth.
 - Docker API `2375`: list containers/images, mount host root in a new

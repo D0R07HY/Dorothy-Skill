@@ -52,6 +52,7 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 - [web-and-dns.md](web-and-dns.md) - Google dorking (including TBS image filters), Google Docs/Sheets enumeration, DNS recon (TXT, zone transfers), Wayback Machine, FEC research, Tor relay lookups, GitHub repository analysis, Telegram bot investigation, WHOIS investigation (reverse WHOIS, historical WHOIS, IP/ASN lookup), fake service banner detection via nmap fingerprinting
 - [tools-mcp.md](tools-mcp.md) - Playwright MCP for OSINT: reading JS-rendered pages, screenshots, interactive reverse-image and map/Street View search flows, social media and Wayback snapshots, profile-API mining via `browser_network_requests` (list) + `browser_network_request part="response-body"` (payload)
 - [osint-tradecraft-playbooks.md](osint-tradecraft-playbooks.md) - OSINT tradecraft: collection/confidence grading, search-engine dorks, username/email/domain pivots, Shodan/Censys infrastructure, CT logs, Wayback, geolocation/image analysis, social media, threat-intel sources, typo-squatting, and reporting
+- [ghdb-dork-patterns.md](ghdb-dork-patterns.md) - GHDB-inspired Google dork category map (footholds, sensitive directories, vulnerable files, login portals, devices, advisories) with query-building and CTF workflow
 
 ---
 
