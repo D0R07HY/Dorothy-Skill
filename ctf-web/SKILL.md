@@ -82,6 +82,7 @@ Then `python`, `pwn`, `vol`, `sqlmap`, `ffuf`, `RsaCtfTool` resolve to the bundl
 - [web3.md](web3.md) - Solidity and Web3 challenge notes
 - [cves.md](cves.md) - CVE-driven techniques you can match against challenge banners, headers, dependency leaks, or version strings
 - [exploitdb-cve-patterns.md](exploitdb-cve-patterns.md) - Selected Exploit-DB/CVE patterns (SPIP, pyLoad, Confluence, Tomcat, Commons Text, Camaleon CMS, ingress-nginx) with SearchSploit triage workflow
+- [cvexploits-cve-patterns.md](cvexploits-cve-patterns.md) - Selected verified 2023 CVEs: RocketMQ RCE, Django multi-file upload bypass, WordPress Elementor privilege escalation, Git submodule RCE, ReportLab PDF RCE
 - [mssql-linked-pivot.md](mssql-linked-pivot.md) - Web leak -> MSSQL creds -> Impacket mssqlclient -> linked-server enumeration (`sys.servers`, `sp_helplinkedsrvlogin`, `fn_my_permissions`) -> `OPENQUERY` pivot and remote `EXEC`
 - [tools-mcp.md](tools-mcp.md) - MCP server integration for web: Playwright MCP (admin-bot DOM XSS reproduction, live DOM/console/network inspection) and Burp Suite official MCP (wire-level raw HTTP/1.1+HTTP/2, smuggling, Collaborator, proxy-history mining), when to use each vs curl and ffuf
 - [python-requests.md](python-requests.md) - Python requests toolkit: session scaffold, Burp-Intruder-like fuzzer (sync + ThreadPoolExecutor + httpx async), payload deploy from pat-reference.md wordlists, header/param spray, cookie/JWT, proxy, grep/throttle helpers

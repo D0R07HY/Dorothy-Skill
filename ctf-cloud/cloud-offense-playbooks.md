@@ -1,8 +1,9 @@
 # Cloud and Identity Offense Playbooks
 
-CTF-oriented cloud and enterprise identity playbooks. Use them only on
-authorized challenge infrastructure or lab accounts. The usual chain is:
-obtain a credential (leak/SSRF/metadata) → enumerate permissions → find a
+CTF cloud and identity playbooks (AWS, GCP, Azure, Kubernetes, ingress-nginx
+CVE-2025-1974, MinIO CVE-2023-28432/28434). Use them only on authorized
+challenge infrastructure or lab accounts. The usual chain is: obtain a
+credential (leak/SSRF/metadata) → enumerate permissions → find a
 privilege-escalation edge → access secret/flag storage or a workload identity.
 
 ## Cloud Offense: Credential Discovery and Setup
@@ -58,6 +59,16 @@ privilege-escalation edge → access secret/flag storage or a workload identity.
 
 - S3: `aws s3 ls s3://bucket --no-sign-request` for public buckets; check
   object ACLs, bucket policy, presigned URLs, versioning, and replication.
+- MinIO cluster storage: distributed deployments from
+  `RELEASE.2019-12-17T23-16-33Z` through before
+  `RELEASE.2023-03-20T20-16-18Z` are affected by **CVE-2023-28432**; the
+  bootstrap peer `VerifyHandler` returns system config including `MinioEnv`
+  (environment variables such as `MINIO_SECRET_KEY` / `MINIO_ROOT_PASSWORD`)
+  to an unauthenticated peer request. **CVE-2023-28434** (same pre-patch range)
+  lets credentials with `arn:aws:s3:::*` and Console API enabled bypass
+  metadata-bucket name checks in `PostPolicyBucket` and write to any bucket.
+  Fixed in `RELEASE.2023-03-20T20-16-18Z`; check MinIO version banners and
+  test only the challenge cluster.
 - Look for backups, Terraform state, CloudTrail logs, database dumps, and
   build artifacts; download objects with `aws s3 cp` and inspect locally.
 - Metadata/SSRF reachability: IMDSv2 requires `X-aws-ec2-metadata-token: ...`;

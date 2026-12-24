@@ -30,6 +30,7 @@
 - [ACPI DSDT Shellcode Injection for Privilege Escalation (hxp 2018)](#acpi-dsdt-shellcode-injection-for-privilege-escalation-hxp-2018)
 - [ARM fcntl64 set_fs() CVE-2015-8966 Pipe Exfil (Insomnihack 2019)](#arm-fcntl64-set_fs-cve-2015-8966-pipe-exfil-insomnihack-2019)
 - [io_uring PBUF_RING Use-After-Free — CVE-2024-0582 (KernelCTF 2024)](#io_uring-pbuf_ring-use-after-free--cve-2024-0582-kernelctf-2024)
+- [nf_tables Anonymous Set UAF (CVE-2023-32233)](#nf_tables-anonymous-set-uaf-cve-2023-32233)
 For tty_struct kROP (kernel Return-Oriented Programming), userfaultfd race stabilization, SLUB internals, cross-cache attacks, and DiceCTF 2026 kernel patterns, see [kernel-techniques.md](kernel-techniques.md).
 
 For protection bypass techniques (KASLR, FGKASLR, KPTI, SMEP, SMAP), GDB debugging, initramfs workflow, and exploit templates, see [kernel-bypass.md](kernel-bypass.md).
@@ -698,3 +699,24 @@ grep -n "io_buffer_list_put\|pbuf.*ref" io_uring/register.c
 **Key insight:** The bug is *only* in the **kernel-registered PBUF_RING** path (`register`/`unregister`), not the generic userspace SQE `PROVIDE_BUFFERS` path. Many public PoCs confuse the two and attempt to free the SQ ring itself (which is just `mmap`'d userspace memory). Successful exploitation must use `IORING_REGISTER_PBUF_RING` to allocate a kernel `io_buffer_list`, then race `UNREGISTER` against pending `PROVIDE_BUFFERS` — that race is where the UAF lives.
 
 **References:** CVE-2024-0582, KernelCTF 2024, patch `f0b09d80f55e` (Feb 2024).
+
+---
+
+## nf_tables Anonymous Set UAF (CVE-2023-32233)
+
+**Affected:** Linux kernel through 6.3.1; fixed by upstream commit
+`c1592a89942e9678f7d9c8030efa777c0d57edab` (verify backports in the challenge
+kernel).
+
+**Primitive:** Netfilter nf_tables mishandles anonymous sets while processing
+batch requests, causing a use-after-free. An unprivileged local user can turn
+the UAF into arbitrary kernel-memory read/write operations and obtain root.
+
+**CTF angle:** check `uname -r`, `CONFIG_NF_TABLES`, and whether the challenge
+uses a vulnerable/backported kernel. Build a minimal nftables batch sequence to
+trigger the anonymous-set lifetime bug, then use the resulting read/write
+primitive against `cred` or a kernel control target. Confirm KASLR/SMEP/SMAP
+configuration before choosing the post-UAF chain.
+
+**References:** CVE-2023-32233; oss-security disclosure; Linux commit
+`c1592a89942e9678f7d9c8030efa777c0d57edab`.

@@ -25,6 +25,7 @@
 - [NTFS EFSTMPWP Folder as cipher.exe Wipe Artifact (Security Fest CTF 2018)](#ntfs-efstmpwp-folder-as-cipherexe-wipe-artifact-security-fest-ctf-2018)
 - [Volatility clipboard Plugin for Copy-Paste Secret Recovery (OtterCTF 2018)](#volatility-clipboard-plugin-for-copy-paste-secret-recovery-otterctf-2018)
 - [Volatility Credential Recovery Toolkit (OtterCTF 2018)](#volatility-credential-recovery-toolkit-otterctf-2018)
+- [KeePass 2.x Master Password Recovery from Memory (CVE-2023-32784)](#keepass-2x-master-password-recovery-from-memory-cve-2023-32784)
 
 ---
 
@@ -625,3 +626,29 @@ vol.py -f dump.vmem --profile=Win7SP1x64 dlllist -p PID
 **Key insight:** Don't hunt with `strings` alone. The Volatility plugin suite has a plugin for every artifact: mimikatz (plaintext), hashdump (hashes), printkey (registry), memdump (per-process memory), netscan (sockets), pstree (process hierarchy), dlllist (loaded modules). Run them in order from cheapest to most expensive.
 
 **References:** OtterCTF 2018 — multiple challenges, writeups 12569–12572, 12596
+
+---
+
+## KeePass 2.x Master Password Recovery from Memory (CVE-2023-32784)
+
+**Affected:** KeePass 2.x before 2.54; fixed in 2.54.
+
+**Primitive:** KeePass 2.x before 2.54 left cleartext master-password
+characters in memory in a recoverable pattern. A memory dump can be a KeePass
+process dump, `pagefile.sys`, `hiberfil.sys`, or a full RAM image; the first
+character is not recovered and must be brute-forced/guessed.
+
+**CTF workflow:**
+
+1. Collect the memory source: process dump, swap/pagefile, hibernation file, or
+   full RAM image from the challenge.
+2. Run the KeePass password dumper (for example
+   `vdohney/keepass-password-dumper`) against the dump.
+3. Recover the partial password string (usually all but the first character).
+4. Test first-character candidates against the `.kdbx` database with
+   KeePassXC/KeePass or `keepass2john` (KDBX 4 needs a v4-capable extractor).
+
+**Detection:** KeePass 2.x version below 2.54, a `.kdbx` database, and a memory
+dump/pagefile/hiberfil artifact in the challenge files.
+
+**References:** CVE-2023-32784; `vdohney/keepass-password-dumper`.

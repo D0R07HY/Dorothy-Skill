@@ -5,6 +5,7 @@
   - [Common Vectors](#common-vectors)
   - [Known Vulnerable Libraries](#known-vulnerable-libraries)
 - [flatnest Circular Reference Bypass (CVE-2023-26135)](#flatnest-circular-reference-bypass-cve-2023-26135)
+- [vm2 Error.prepareStackTrace Escape (CVE-2023-29017)](#vm2-errorpreparestacktrace-escape-cve-2023-29017)
 - [Gadget: Library Settings via Prototype Chain](#gadget-library-settings-via-prototype-chain)
 - [Node.js VM Sandbox Escape](#nodejs-vm-sandbox-escape)
   - [ESM-Compatible Escape (CVE-2025-61927)](#esm-compatible-escape-cve-2025-61927)
@@ -188,9 +189,26 @@ print(r.text.split("<title>")[1].split("</title>")[0])
 
 ---
 
+## vm2 Error.prepareStackTrace Escape (CVE-2023-29017)
+
+**Affected:** vm2 before 3.9.15 (fixed in 3.9.15; vm2 is deprecated).
+
+**Primitive:** vm2 mishandled host objects passed to `Error.prepareStackTrace`
+for unhandled async errors. An attacker who can supply code or error-handling
+input inside the sandbox can escape and execute code on the Node.js host.
+
+**CTF angle:** check `package.json` / `npm ls vm2`; if the version is below
+3.9.15, look for a user-controlled async error path or a `prepareStackTrace`
+gadget. Confirm the Node.js version and vm2 build in the challenge before
+assuming a specific public escape works.
+
+**References:** CVE-2023-29017; GHSA-7jxr-cg7f-gpgv.
+
+---
+
 ## Affected Libraries
 - **happy-dom** < 20.0.0 (JS eval enabled by default), 20.x+ (if re-enabled via pollution)
-- **vm2** (deprecated)
+- **vm2** < 3.9.15 (CVE-2023-29017; deprecated)
 - **realms-shim**
 - **lodash** < 4.17.5 (`_.merge()` prototype pollution)
 
